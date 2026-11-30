@@ -7,7 +7,6 @@ use App\Enums\AgentStatus;
 use App\Enums\CgeAtendeStatus;
 use App\Enums\DeliberationType;
 use App\Enums\DocumentType;
-use App\Enums\ExpenseNature;
 use App\Enums\InstrumentType;
 use App\Enums\MonitoringReportRequestDeadline;
 use App\Enums\OpeningStatus;
@@ -15,6 +14,7 @@ use App\Enums\ProjectStageSlug;
 use App\Enums\ProjectStageStatus;
 use App\Enums\ReportStatus;
 use App\Enums\Role;
+use App\Http\Requests\Project\AssignExpenseNatureRequest;
 use App\Http\Requests\Project\CreateProjectDocumentRequest;
 use App\Http\Resources\DocumentResource;
 use App\Http\Resources\ProjectResource;
@@ -25,6 +25,7 @@ use App\Models\ProjectStage;
 use App\Models\User;
 use App\Services\Documents\DocumentPlaceholderResolver;
 use App\Services\ProjectDocumentService;
+use App\Services\ProjectExpenseNatureService;
 use App\Services\ProjectSupervisorService;
 use App\Services\RegistrationPhaseFilesService;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class ProjectController extends Controller
         private readonly RegistrationPhaseFilesService $phaseFiles,
     ) {}
 
-    public function index(Request $request, Notice $notice)
+    public function index(Request $request, Notice $notice, ProjectExpenseNatureService $expenseNatureService)
     {
         $projectsQuery = $notice->projects()
             ->with([
@@ -126,10 +127,12 @@ class ProjectController extends Controller
             'monitoringReportsCount' => $notice->projects()->whereHas('monitoring')->count(),
 
             'hasBudgetAllocations' => $notice->budgetAllocations()->exists(),
+
+            'availableExpenseNatures' => $expenseNatureService->availableOptions($notice),
         ]);
     }
 
-    public function projectDetail(Request $request, Notice $notice, Project $project)
+    public function projectDetail(Request $request, Notice $notice, Project $project, ProjectExpenseNatureService $expenseNatureService)
     {
         $project->load([
             'notice',
@@ -182,7 +185,7 @@ class ProjectController extends Controller
             'usersAvailableForFormalization' => $usersAvailableForFormalization,
             'agentStatus' => AgentStatus::options(),
             'accountType' => AccountType::options(),
-            'expenseNature' => ExpenseNature::options(),
+            'expenseNature' => $expenseNatureService->availableOptions($project->notice),
             'banks' => Bank::orderByRaw('code IS NULL')
                 ->orderBy('code')
                 ->orderBy('name')
@@ -196,6 +199,18 @@ class ProjectController extends Controller
             'canAdvance' => $this->userCanActOnStage($currentStage),
             'initialTab' => $request->get('tab', 'opening'),
         ]);
+    }
+
+    public function assignExpenseNature(
+        AssignExpenseNatureRequest $request,
+        ProjectExpenseNatureService $service
+    ) {
+        $service->assign(
+            $request->validated('selected_projects'),
+            $request->expenseNature(),
+        );
+
+        return back()->with('success', 'Natureza da despesa atribuída com sucesso!');
     }
 
     public function assignProjectSupervisor(Request $request, ProjectSupervisorService $service)
