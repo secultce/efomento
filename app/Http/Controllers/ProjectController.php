@@ -27,6 +27,7 @@ use App\Services\Documents\DocumentPlaceholderResolver;
 use App\Services\ProjectDocumentService;
 use App\Services\ProjectExpenseNatureService;
 use App\Services\ProjectSupervisorService;
+use App\Services\RegistrationPhaseFilesService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -34,6 +35,7 @@ class ProjectController extends Controller
 {
     public function __construct(
         private readonly DocumentPlaceholderResolver $placeholderResolver,
+        private readonly RegistrationPhaseFilesService $phaseFiles,
     ) {}
 
     public function index(Request $request, Notice $notice, ProjectExpenseNatureService $expenseNatureService)
@@ -157,6 +159,8 @@ class ProjectController extends Controller
             'stages',
             'registrationPhases' => fn ($q) => $q->orderBy('phase_order'),
         ]);
+
+        $this->phaseFiles->attachLocalFiles($project);
 
         $project->documents->each(function ($document) use ($project) {
             $document->setRelation('project', $project);
