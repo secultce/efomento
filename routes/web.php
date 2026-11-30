@@ -110,8 +110,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     )
         ->scopeBindings()
         ->name('projects.installments.remarks.update');
-    Route::get('/projetos/{project}/analise-juridica', [LegalAnalysisController::class, 'index'])
-        ->name('legal-analysis.index');
     Route::get('/projetos/{project}/analise-juridica/arquivos/{file}', [LegalAnalysisController::class, 'serveFile'])
         ->name('legal-analysis.files.serve');
     Route::put('/projetos/{project}/analise-juridica/arquivos/{file}', [LegalAnalysisController::class, 'updateFileStatus'])

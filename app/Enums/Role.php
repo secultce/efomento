@@ -34,6 +34,12 @@ enum Role: string
         return [self::LEGAL_ANALYSIS->value, self::COORD_LEGAL->value, self::COORD_FINANCIAL->value, self::SUPER_ADMIN->value];
     }
 
+    /** Quem altera o status dos documentos. A visualização é liberada para todos os perfis. */
+    public static function legalAnalysisEvaluationRoles(): array
+    {
+        return [self::LEGAL_ANALYSIS->value, self::SUPER_ADMIN->value];
+    }
+
     public static function formalizationRoles(): array
     {
         return [self::LEGAL_ANALYSIS->value, self::COORD_LEGAL->value, self::SUPER_ADMIN->value];
