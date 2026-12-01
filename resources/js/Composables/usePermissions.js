@@ -9,6 +9,7 @@ export function usePermissions() {
         canManageLegalAnalysis: computed(() =>
             hasRole(['legal_analysis', 'coord_legal', 'coord_financial', 'super_admin'])
         ),
+        canEvaluateLegalAnalysis: computed(() => hasRole(['legal_analysis', 'super_admin'])),
         canManageFormalization: computed(() => hasRole(['legal_analysis', 'coord_legal', 'super_admin'])),
         canManageBudget: computed(() => hasRole(['budgetary', 'coord_budgetary', 'super_admin'])),
         canManagePayment: computed(() => hasRole(['financial', 'coord_financial', 'super_admin'])),

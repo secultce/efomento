@@ -8,10 +8,11 @@ export function useLegalAnalysis(project) {
     const { showAlert } = useAlert();
     const page = usePage();
 
-    const groups = ref([]);
-    const statusOptions = ref([]);
-    const loadingFiles = ref(false);
     const in_progress = ref(false);
+
+    // Prop adiada: undefined enquanto carrega.
+    const groups = computed(() => page.props.legalAnalysis?.groups ?? []);
+    const statusOptions = computed(() => page.props.legalAnalysis?.statusOptions ?? []);
 
     const stage = computed(() => project.value.stages?.find((s) => s.slug === 'analise_juridica'));
 
@@ -23,27 +24,27 @@ export function useLegalAnalysis(project) {
         () => groups.value.length > 0 && groups.value.every((g) => g.files.every((f) => f.status === 'valid'))
     );
 
-    async function fetchFiles() {
-        loadingFiles.value = true;
-        try {
-            const { data } = await window.axios.get(`/projetos/${project.value.id}/analise-juridica`);
-            groups.value = data.groups;
-            statusOptions.value = data.statusOptions;
-        } catch {
-            showSnackbar('Erro ao carregar documentos.', 'error');
-        } finally {
-            loadingFiles.value = false;
-        }
-    }
-
+    // Atualiza a própria prop, sem requisição, para o histórico do navegador não restaurar o status antigo.
+    // Copia só o caminho alterado: as demais props mantêm a referência e não disparam watchers.
     function onStatusUpdated({ fileId, status }) {
-        for (const group of groups.value) {
-            const file = group.files.find((f) => f.id === fileId);
-            if (file) {
-                file.status = status;
-                break;
-            }
-        }
+        router.replace({
+            preserveScroll: true,
+            preserveState: true,
+            props: (currentProps) => {
+                if (!currentProps.legalAnalysis) return currentProps;
+
+                return {
+                    ...currentProps,
+                    legalAnalysis: {
+                        ...currentProps.legalAnalysis,
+                        groups: currentProps.legalAnalysis.groups.map((group) => ({
+                            ...group,
+                            files: group.files.map((file) => (file.id === fileId ? { ...file, status } : file)),
+                        })),
+                    },
+                };
+            },
+        });
     }
 
     function process() {
@@ -88,11 +89,9 @@ export function useLegalAnalysis(project) {
     return {
         groups,
         statusOptions,
-        loadingFiles,
         in_progress,
         allFilesEvaluated,
         allFilesValid,
-        fetchFiles,
         onStatusUpdated,
         process,
     };

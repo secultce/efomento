@@ -114,12 +114,6 @@ const Ziggy = {
         'notifications.unread-count': { uri: 'notificacoes\/nao-lidas', methods: ['GET', 'HEAD'] },
         'notifications.mark-read': { uri: 'notificacoes\/{id}\/ler', methods: ['PATCH'], parameters: ['id'] },
         'notifications.mark-all-read': { uri: 'notificacoes\/ler-todas', methods: ['PATCH'] },
-        'legal-analysis.index': {
-            uri: 'projetos\/{project}\/analise-juridica',
-            methods: ['GET', 'HEAD'],
-            parameters: ['project'],
-            bindings: { project: 'id' },
-        },
         'legal-analysis.files.serve': {
             uri: 'projetos\/{project}\/analise-juridica\/arquivos\/{file}',
             methods: ['GET', 'HEAD'],

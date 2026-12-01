@@ -24,6 +24,7 @@ use App\Models\Project;
 use App\Models\ProjectStage;
 use App\Models\User;
 use App\Services\Documents\DocumentPlaceholderResolver;
+use App\Services\LegalAnalysisService;
 use App\Services\ProjectDocumentService;
 use App\Services\ProjectExpenseNatureService;
 use App\Services\ProjectSupervisorService;
@@ -35,6 +36,7 @@ class ProjectController extends Controller
 {
     public function __construct(
         private readonly DocumentPlaceholderResolver $placeholderResolver,
+        private readonly LegalAnalysisService $legalAnalysisService,
         private readonly RegistrationPhaseFilesService $phaseFiles,
     ) {}
 
@@ -166,27 +168,25 @@ class ProjectController extends Controller
             $document->setRelation('project', $project);
             $this->placeholderResolver->prepare($document);
         });
-        $availableSupervisors = User::role(Role::monitoringRoles())
-            ->select('id', 'name', 'registration_number')
-            ->get();
-
-        $usersAvailableForFormalization = User::role(Role::formalizationRoles())
-            ->select('id', 'name', 'registration_number')
-            ->get();
-
         $currentStage = $project->currentStage;
 
+        // As consultas ficam em closures para não rodarem nos recarregamentos parciais, como o das props adiadas.
         return Inertia::render('ProjectDetails', [
             'project' => (new ProjectResource($project))->resolve(),
-            'supervisorsAvailable' => $availableSupervisors,
+            'supervisorsAvailable' => fn () => User::role(Role::monitoringRoles())
+                ->select('id', 'name', 'registration_number')
+                ->get(),
             'requiredOpeningDocuments' => collect(DocumentType::requiredForOpeningAdvance())
                 ->map(fn (DocumentType $type) => ['type' => $type->value, 'label' => $type->fullLabel()])
                 ->all(),
-            'usersAvailableForFormalization' => $usersAvailableForFormalization,
+            'usersAvailableForFormalization' => fn () => User::role(Role::formalizationRoles())
+                ->select('id', 'name', 'registration_number')
+                ->get(),
+            'legalAnalysis' => Inertia::defer(fn () => $this->legalAnalysisService->analysisPayload($project)),
             'agentStatus' => AgentStatus::options(),
             'accountType' => AccountType::options(),
             'expenseNature' => $expenseNatureService->availableOptions($project->notice),
-            'banks' => Bank::orderByRaw('code IS NULL')
+            'banks' => fn () => Bank::orderByRaw('code IS NULL')
                 ->orderBy('code')
                 ->orderBy('name')
                 ->get(['id', 'code', 'name', 'short_name']),

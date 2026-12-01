@@ -115,8 +115,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('projects.installments.remarks.update');
     Route::get('/projetos/{project}/fases/{registrationPhase}/arquivos/{file}', [RegistrationPhaseFileController::class, 'serveFile'])
         ->name('projects.registration-phases.files.serve');
-    Route::get('/projetos/{project}/analise-juridica', [LegalAnalysisController::class, 'index'])
-        ->name('legal-analysis.index');
     Route::get('/projetos/{project}/analise-juridica/arquivos/{file}', [LegalAnalysisController::class, 'serveFile'])
         ->name('legal-analysis.files.serve');
     Route::put('/projetos/{project}/analise-juridica/arquivos/{file}', [LegalAnalysisController::class, 'updateFileStatus'])

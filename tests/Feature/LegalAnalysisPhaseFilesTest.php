@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\FileStatus;
 use App\Enums\ProjectStageSlug;
 use App\Enums\ProjectStageStatus;
+use App\Enums\Role as RoleEnum;
 use App\Models\File;
 use App\Models\LegalAnalysis;
 use App\Models\LegalAnalysisFile;
@@ -13,12 +14,27 @@ use App\Models\ProjectRegistrationPhase;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class LegalAnalysisPhaseFilesTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // O recarregamento parcial confere se o arquivo da página existe, mas não conhece o padrão `Pagina/Index.vue`.
+        config(['inertia.testing.ensure_pages_exist' => false]);
+
+        // A página do projeto consulta usuários por perfil, o que exige os perfis cadastrados.
+        foreach (RoleEnum::cases() as $role) {
+            Role::firstOrCreate(['name' => $role->value, 'guard_name' => 'web']);
+        }
+    }
 
     private function analyst(string $role = 'legal_analysis'): User
     {
@@ -57,7 +73,29 @@ class LegalAnalysisPhaseFilesTest extends TestCase
         ], $extra));
     }
 
-    public function test_index_groups_project_and_phase_files_by_phase(): void
+    private function projectPageUrl(Project $project): string
+    {
+        return route('notices.projects.show', [$project->notice_id, $project]);
+    }
+
+    /** Abre a página do projeto e carrega a prop adiada, como o Inertia faz no navegador. */
+    private function loadLegalAnalysis(Project $project): array
+    {
+        $payload = [];
+
+        $this->get($this->projectPageUrl($project))
+            ->assertOk()
+            ->assertInertia(function (AssertableInertia $page) use (&$payload) {
+                $page->missing('legalAnalysis')
+                    ->loadDeferredProps(function (AssertableInertia $reload) use (&$payload) {
+                        $payload = $reload->toArray()['props']['legalAnalysis'];
+                    });
+            });
+
+        return $payload;
+    }
+
+    public function test_page_groups_project_and_phase_files_by_phase(): void
     {
         $this->actingAs($this->analyst());
         $project = Project::factory()->create();
@@ -69,16 +107,14 @@ class LegalAnalysisPhaseFilesTest extends TestCase
         $this->mapasFile('project_registration_phase', $phase2->id, '2');
         $this->mapasFile('project', Project::factory()->create()->id, '99');
 
-        $groups = $this->getJson(route('legal-analysis.index', $project))
-            ->assertOk()
-            ->json('groups');
+        $groups = $this->loadLegalAnalysis($project)['groups'];
 
         $this->assertSame(['Fase 1', 'Fase 2', 'Fase 3'], array_column($groups, 'group'));
         $this->assertSame(['Campo 1'], array_column($groups[0]['files'], 'title'));
         $this->assertSame(['Campo 2'], array_column($groups[1]['files'], 'title'));
     }
 
-    public function test_index_prefers_project_row_when_phase_one_file_is_duplicated(): void
+    public function test_page_prefers_project_row_when_phase_one_file_is_duplicated(): void
     {
         $this->actingAs($this->analyst());
         $project = Project::factory()->create();
@@ -87,13 +123,13 @@ class LegalAnalysisPhaseFilesTest extends TestCase
         $legacy = $this->mapasFile('project', $project->id, '7');
         $this->mapasFile('project_registration_phase', $phase1->id, '7');
 
-        $groups = $this->getJson(route('legal-analysis.index', $project))->json('groups');
+        $groups = $this->loadLegalAnalysis($project)['groups'];
 
         $this->assertCount(1, $groups);
         $this->assertSame([$legacy->id], array_column($groups[0]['files'], 'id'));
     }
 
-    public function test_index_keeps_the_duplicate_that_already_has_a_status(): void
+    public function test_page_keeps_the_duplicate_that_already_has_a_status(): void
     {
         $this->actingAs($this->analyst());
         $project = Project::factory()->create();
@@ -108,13 +144,13 @@ class LegalAnalysisPhaseFilesTest extends TestCase
             'status' => FileStatus::VALID,
         ]);
 
-        $files = $this->getJson(route('legal-analysis.index', $project))->json('groups.0.files');
+        $files = $this->loadLegalAnalysis($project)['groups'][0]['files'];
 
         $this->assertSame([$evaluated->id], array_column($files, 'id'));
         $this->assertSame('valid', $files[0]['status']);
     }
 
-    public function test_index_loads_statuses_in_a_single_query(): void
+    public function test_page_loads_statuses_in_a_single_query(): void
     {
         $this->actingAs($this->analyst());
         $project = Project::factory()->create();
@@ -125,7 +161,7 @@ class LegalAnalysisPhaseFilesTest extends TestCase
         LegalAnalysis::factory()->create(['project_id' => $project->id]);
 
         \DB::enableQueryLog();
-        $this->getJson(route('legal-analysis.index', $project))->assertOk();
+        $this->loadLegalAnalysis($project);
         $statusQueries = collect(\DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'legal_analysis_files'));
 
         $this->assertCount(1, $statusQueries);
@@ -174,11 +210,33 @@ class LegalAnalysisPhaseFilesTest extends TestCase
         $this->assertStringContainsString('attachment', $response->headers->get('Content-Disposition'));
     }
 
-    public function test_user_without_legal_analysis_role_cannot_evaluate(): void
+    public static function viewOnlyRoles(): array
     {
-        $this->actingAs($this->analyst('fomentation'));
+        return collect(RoleEnum::values())
+            ->diff(RoleEnum::legalAnalysisEvaluationRoles())
+            ->mapWithKeys(fn (string $role) => [$role => [$role]])
+            ->all();
+    }
+
+    public static function evaluationRoles(): array
+    {
+        return [
+            'legal_analysis' => ['legal_analysis'],
+            'super_admin' => ['super_admin'],
+        ];
+    }
+
+    #[DataProvider('viewOnlyRoles')]
+    public function test_other_roles_can_view_but_not_evaluate(string $role): void
+    {
+        $this->actingAs($this->analyst($role));
+        Storage::fake('public');
         $project = Project::factory()->create();
         $file = $this->mapasFile('project', $project->id, '10');
+        Storage::disk('public')->put($file->path, '%PDF-1.4 conteudo');
+
+        $this->assertCount(1, $this->loadLegalAnalysis($project)['groups']);
+        $this->get(route('legal-analysis.files.serve', [$project, $file]))->assertOk();
 
         $this->putJson(route('legal-analysis.update-status', [$project, $file]), ['status' => 'valid'])
             ->assertForbidden();
@@ -186,9 +244,23 @@ class LegalAnalysisPhaseFilesTest extends TestCase
         $this->assertDatabaseCount('legal_analysis_files', 0);
     }
 
-    public function test_cannot_evaluate_after_legal_analysis_stage_is_approved(): void
+    #[DataProvider('evaluationRoles')]
+    public function test_evaluation_roles_can_evaluate(string $role): void
     {
-        $this->actingAs($this->analyst());
+        $this->actingAs($this->analyst($role));
+        $project = Project::factory()->create();
+        $file = $this->mapasFile('project', $project->id, '10');
+
+        $this->putJson(route('legal-analysis.update-status', [$project, $file]), ['status' => 'valid'])
+            ->assertOk();
+
+        $this->assertDatabaseHas('legal_analysis_files', ['file_id' => $file->id]);
+    }
+
+    #[DataProvider('evaluationRoles')]
+    public function test_cannot_evaluate_after_legal_analysis_stage_is_approved(string $role): void
+    {
+        $this->actingAs($this->analyst($role));
         $project = Project::factory()->create();
         $file = $this->mapasFile('project', $project->id, '11');
         $project->stages()->where('slug', ProjectStageSlug::ANALISE_JURIDICA)
@@ -207,7 +279,7 @@ class LegalAnalysisPhaseFilesTest extends TestCase
         $this->mapasFile('project', $project->id, '1');
         $this->mapasFile('project', $project->id, '12', ['source' => 'upload', 'grp' => 'certidoes']);
 
-        $groups = $this->getJson(route('legal-analysis.index', $project))->json('groups');
+        $groups = $this->loadLegalAnalysis($project)['groups'];
 
         $this->assertSame(['Fase 1', 'certidoes'], array_column($groups, 'group'));
         $this->assertNull($groups[1]['phase_order']);
@@ -221,22 +293,9 @@ class LegalAnalysisPhaseFilesTest extends TestCase
         $this->mapasFile('project', $project->id, '1');
         $this->mapasFile('project', $project->id, '2', ['source' => 'upload', 'grp' => 'Fase 1']);
 
-        $groups = $this->getJson(route('legal-analysis.index', $project))->json('groups');
+        $groups = $this->loadLegalAnalysis($project)['groups'];
 
         $this->assertSame(['Fase 1', 'Fase 1'], array_column($groups, 'group'));
         $this->assertCount(2, array_unique(array_column($groups, 'key')));
-    }
-
-    public function test_only_legal_analysis_roles_can_list_and_open_files(): void
-    {
-        $project = Project::factory()->create();
-        $file = $this->mapasFile('project', $project->id, '20');
-
-        $this->actingAs($this->analyst('fomentation'));
-        $this->getJson(route('legal-analysis.index', $project))->assertForbidden();
-        $this->get(route('legal-analysis.files.serve', [$project, $file]))->assertForbidden();
-
-        $this->actingAs($this->analyst('coord_legal'));
-        $this->getJson(route('legal-analysis.index', $project))->assertOk();
     }
 }

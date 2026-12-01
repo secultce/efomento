@@ -18,7 +18,7 @@ class LegalAnalysisService
 {
     public function updateFileStatus(Project $project, File $file, FileStatus $status, User $user): void
     {
-        if (! $user->hasAnyRole(Role::legalAnalysisRoles())) {
+        if (! $user->hasAnyRole(Role::legalAnalysisEvaluationRoles())) {
             throw new DomainAuthorizationException('Usuário não tem permissão para avaliar documentos.');
         }
 
@@ -46,6 +46,34 @@ class LegalAnalysisService
     public function isAnalysisFile(Project $project, File $file): bool
     {
         return $project->analysisFilesQuery()->whereKey($file->id)->exists();
+    }
+
+    /**
+     * Dados da aba de Análise Jurídica no formato consumido pelo frontend.
+     *
+     * @return array{groups: Collection<int, array<string, mixed>>, statusOptions: array<mixed>}
+     */
+    public function analysisPayload(Project $project): array
+    {
+        $groups = $this->groupedAnalysisFiles($project)
+            ->map(fn (array $group) => [
+                'key' => $group['key'],
+                'group' => $group['group'],
+                'phase_order' => $group['phase_order'],
+                'files' => $group['files']->map(fn (array $item) => [
+                    'id' => $item['file']->id,
+                    'name' => $item['file']->name,
+                    'url' => route('legal-analysis.files.serve', [$project, $item['file']]),
+                    'status' => $item['status']?->value,
+                    'status_label' => $item['status']?->label(),
+                    'title' => $item['file']->title,
+                ])->values(),
+            ]);
+
+        return [
+            'groups' => $groups,
+            'statusOptions' => FileStatus::options(),
+        ];
     }
 
     /**
