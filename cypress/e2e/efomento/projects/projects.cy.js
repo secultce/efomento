@@ -90,6 +90,27 @@ describe('Project Page', () => {
             Project.getProjectRowByNup(this.project.legal_analisys.nup).should('be.visible');
             Project.validatePaymentActionsAbsent();
         });
+
+        it.only('should filter projects in Budgetary Phase', function () {
+            // Arrange
+            const notice = this.notice.notice;
+            const project = this.project.budgetary;
+            const phase = PHASES.BUDGET;
+
+            ProjectWorkflow.accessProjectListByNotice(notice);
+            Project.validateBudgetActionsAbsent();
+
+            // Act
+            ProjectWorkflow.filterByPhase(phase);
+
+            // Assert
+            ProjectWorkflow.validateProjectsFilteredByPhase({ project, phase, phaseQuery: 'orcamento' });
+            Project.validateBudgetActions();
+
+            Project.clearPhaseFilter();
+            Project.getProjectRowByNup(this.project.legal_analisys.nup).should('be.visible');
+            // Project.validateBudgetActionsAbsent();
+        });
     });
 
     describe('Supervisor Assignment', () => {

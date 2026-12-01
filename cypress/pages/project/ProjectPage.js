@@ -173,12 +173,31 @@ class Project {
             });
     }
 
+    validateBudgetActions() {
+        cy.get(el.budgetActions)
+            .should('be.visible')
+            .within(() => {
+                cy.contains('Ações disponíveis para você').should('be.visible');
+                cy.contains('p', 'Despacho Orçamentário').should('be.visible');
+                cy.get(el.createDOButton).should('be.visible');
+                cy.get('button')
+                    .filter((_, button) => button.textContent.trim() === 'Baixar todos')
+                    .should('have.length', 1)
+                    .each(($button) => expect($button).to.be.visible);
+                cy.contains('button', 'Conferir Histórico').should('be.visible');
+            });
+    }
+
     validateOpeningActionsAbsent() {
         cy.get(el.openingActions).should('not.exist');
     }
 
     validatePaymentActionsAbsent() {
         cy.get(el.paymentActions).should('not.exist');
+    }
+
+    validateBudgetActionsAbsent() {
+        cy.get(el.budgetActions).should('not.exist');
     }
 
     validateFilterPhase(phase) {
