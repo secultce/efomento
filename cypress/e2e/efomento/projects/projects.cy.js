@@ -48,6 +48,29 @@ describe('Project Page', () => {
         });
     });
 
+    describe('Filter Functionality', () => {
+        it('should filter projects in Opening Phase', function () {
+            // Arrange
+            const notice = this.notice.notice;
+            const project = this.project.opening;
+            const phase = PHASES.OPENING;
+
+            ProjectWorkflow.accessProjectListByNotice(notice);
+            Project.validateOpeningActionsAbsent();
+
+            // Act
+            ProjectWorkflow.filterByPhase(phase);
+
+            // Assert
+            ProjectWorkflow.validateProjectsFilteredByPhase({ project, phase, phaseQuery: 'abertura' });
+            Project.validateOpeningActions();
+
+            Project.clearPhaseFilter();
+            Project.getProjectRowByNup(this.project.legal_analisys.nup).should('be.visible');
+            Project.validateOpeningActionsAbsent();
+        });
+    });
+
     describe('Supervisor Assignment', () => {
         it('should display the assigned supervisor in the opening project details', function () {
             // Arrange
