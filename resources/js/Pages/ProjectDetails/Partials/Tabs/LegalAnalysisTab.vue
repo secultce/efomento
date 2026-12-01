@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, toRef, onMounted } from 'vue';
+import { ref, computed, toRef } from 'vue';
+import { Deferred } from '@inertiajs/vue3';
 import SplitScreenTab from '@/Components/SplitScreenTab.vue';
 import SectionChips from '@/Components/SectionChips.vue';
 import SectionContent from '@/Components/SectionContent.vue';
@@ -27,13 +28,15 @@ const { canUserHandle: canUserHandleLegalAnalysis } = useStageAdvance(props, STA
 
 const activeViewIndex = ref('all');
 
-const { groups, statusOptions, loadingFiles, in_progress, allFilesValid, fetchFiles, onStatusUpdated, process } =
-    useLegalAnalysis(toRef(props, 'project'));
-onMounted(fetchFiles);
+const { groups, statusOptions, in_progress, allFilesValid, onStatusUpdated, process } = useLegalAnalysis(
+    toRef(props, 'project')
+);
 
 const stage = computed(() => props.project.stages?.find((s) => s.slug === STAGE_SLUG));
 
-const canEditLegalAnalysis = computed(() => canUserHandleLegalAnalysis.value && stage.value?.status === 'em_andamento');
+const isStageInProgress = computed(() => stage.value?.status === 'em_andamento');
+
+const canEditLegalAnalysis = computed(() => canUserHandleLegalAnalysis.value && isStageInProgress.value);
 
 const permissionMessage = computed(() => {
     if (stage.value?.status === 'aprovado') {
@@ -97,27 +100,32 @@ const permissionMessage = computed(() => {
                     <AuxLinks />
                 </div>
 
+                <!-- Fora da fase, bloqueia tudo. A restrição por perfil fica no status de cada documento e no tramitar. -->
                 <div
                     v-permission="{
-                        condition: canEditLegalAnalysis,
+                        condition: isStageInProgress,
                         message: permissionMessage,
                     }"
                     class="mt-4"
                 >
                     <div>
                         <p class="font-bold text-sm mb-3">Avalie os documentos</p>
-                        <v-progress-linear v-if="loadingFiles" indeterminate color="primary" class="mb-4" />
+                        <Deferred data="legalAnalysis">
+                            <template #fallback>
+                                <v-progress-linear indeterminate color="primary" class="mb-4" />
+                            </template>
 
-                        <DocumentEvaluationList
-                            v-else-if="groups.length > 0"
-                            :groups="groups"
-                            :project="project"
-                            :status-options="statusOptions"
-                            data-cy="document-evaluation-list"
-                            @status-updated="onStatusUpdated"
-                        />
+                            <DocumentEvaluationList
+                                v-if="groups.length > 0"
+                                :groups="groups"
+                                :project="project"
+                                :status-options="statusOptions"
+                                data-cy="document-evaluation-list"
+                                @status-updated="onStatusUpdated"
+                            />
 
-                        <p v-else class="text-sm text-gray-400">Nenhum documento encontrado para avaliação.</p>
+                            <p v-else class="text-sm text-gray-400">Nenhum documento encontrado para avaliação.</p>
+                        </Deferred>
                     </div>
 
                     <StepActions>

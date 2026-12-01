@@ -18,11 +18,11 @@ const props = defineProps({
     },
 });
 
-const { canManageLegalAnalysis } = usePermissions();
+const { canEvaluateLegalAnalysis } = usePermissions();
 
 const stage = computed(() => props.project.stages?.find((s) => s.slug === 'analise_juridica'));
 
-const canUserHandleLegalAnalysis = canManageLegalAnalysis;
+const canEditStatus = computed(() => canEvaluateLegalAnalysis.value && stage.value?.status !== 'aprovado');
 
 const emit = defineEmits(['status-updated']);
 
@@ -72,8 +72,8 @@ function downloadFile() {
             <div class="flex items-center gap-2 flex-shrink-0">
                 <div
                     v-permission="{
-                        condition: !canUserHandleLegalAnalysis || stage?.status !== 'aprovado',
-                        message: !canUserHandleLegalAnalysis
+                        condition: canEditStatus,
+                        message: !canEvaluateLegalAnalysis
                             ? 'Usuário não tem permissão para avaliar documentos'
                             : 'Análise jurídica já foi tramitada.',
                     }"
@@ -88,7 +88,7 @@ function downloadFile() {
                         variant="outlined"
                         hide-details
                         :loading="loading"
-                        :disabled="loading"
+                        :disabled="loading || !canEditStatus"
                         class="w-52"
                         data-cy="document-evaluation-status"
                         @update:model-value="onStatusChange"

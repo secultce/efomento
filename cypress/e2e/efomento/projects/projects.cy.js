@@ -1,9 +1,10 @@
-import ProjectWorkflow from '../../../support/workflows/ProjectWorkflow';
+import { PHASES } from '../../../support/constants/phases.js';
 import Project from '../../../pages/project/ProjectPage';
-import { PHASES } from '../../../support/constants/phases';
+import ProjectWorkflow from '../../../support/workflows/ProjectWorkflow';
 
 describe('Project Page', () => {
     beforeEach(() => {
+        cy.resetCypressData();
         cy.loginByRole('fomentation');
 
         cy.fixture('users').as('user');
@@ -12,12 +13,13 @@ describe('Project Page', () => {
     });
 
     describe('Search Functionality', () => {
+        beforeEach(function () {
+            ProjectWorkflow.accessProjectListByNotice(this.notice.notice);
+        });
+
         it('should search for a project by project NUP', function () {
             // Arrange
-            const notice = this.notice.notice;
             const project = this.project.opening;
-
-            ProjectWorkflow.accessProjectListByNotice(notice);
 
             // Act
             Project.findProjectByProjectNup(project.nup);
@@ -27,11 +29,22 @@ describe('Project Page', () => {
         });
 
         it('should return no results for an invalid process number', function () {
+            // Act
             Project.findProjectByNonExistentProjectNup();
+
+            // Assert
+            Project.verifySearchResultByInexistentNup();
         });
 
         it('should search for a project by agent name', function () {
-            Project.findProjectByAgentName();
+            // Arrange
+            Project.getProjectData().then(({ agentName, projectNup }) => {
+                // Act
+                Project.findProjectByAgentName(agentName);
+
+                // Assert
+                Project.verifySearchResultByAgent(agentName, projectNup);
+            });
         });
     });
 
@@ -85,6 +98,46 @@ describe('Project Page', () => {
             Project.validateFormalizationActions();
 
             ProjectWorkflow.clearPhaseFilterAndValidateProjectVisible(this.project.opening.nup);
+        });
+
+        it('should filter projects in Payment Phase', function () {
+            // Arrange
+            const notice = this.notice.notice;
+            const project = this.project.payment;
+            const phase = PHASES.PAYMENT;
+
+            ProjectWorkflow.accessProjectListByNotice(notice);
+            Project.validatePaymentActionsAbsent();
+
+            // Act
+            ProjectWorkflow.filterByPhase(phase);
+
+            // Assert
+            ProjectWorkflow.validateProjectsFilteredByPhase({ project, phase, phaseQuery: 'pagamento' });
+            Project.validatePaymentActions();
+
+            Project.clearPhaseFilter();
+            Project.getProjectRowByNup(this.project.legal_analisys.nup).should('be.visible');
+            Project.validatePaymentActionsAbsent();
+        });
+    });
+
+    describe('Supervisor Assignment', () => {
+        it('should display the assigned supervisor in the opening project details', function () {
+            // Arrange
+            const notice = this.notice.notice;
+            const project = this.project.opening;
+
+            ProjectWorkflow.accessProjectListByNotice(notice);
+
+            // Act
+            ProjectWorkflow.assignSupervisor({
+                project,
+                phase: PHASES.OPENING,
+            }).then((supervisorName) => {
+                // Assert
+                ProjectWorkflow.validateSupervisorAssigned({ notice, project, supervisorName });
+            });
         });
     });
 });
