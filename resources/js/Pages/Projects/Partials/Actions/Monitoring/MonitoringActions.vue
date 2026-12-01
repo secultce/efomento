@@ -19,7 +19,7 @@ function openNoticeHistory() {
 <template>
     <NoticeHistoryDialog v-model="viewHistory" :notice-id="notice?.id" />
 
-    <v-card class="w-full pb-4 pt-4 !shadow-none border border-gray-800 rounded-lg">
+    <v-card data-cy="monitoring-actions" class="w-full pb-4 pt-4 !shadow-none border border-gray-800 rounded-lg">
         <v-card-title class="font-weight-bold !text-lg">Ações disponíveis para você</v-card-title>
 
         <v-card-text class="flex flex-col gap-4">
@@ -32,7 +32,7 @@ function openNoticeHistory() {
                     color="success"
                     variant="tonal"
                 >
-                    <v-card-text class="flex items-start gap-2 text-sm">
+                    <v-card-text data-cy="report-monitoring-card" class="flex items-start gap-2 text-sm">
                         <v-icon color="success" size="18" class="mt-0.5">mdi-check-circle</v-icon>
                         <span>
                             <strong>{{ monitoringReportsCount }}</strong>
