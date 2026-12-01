@@ -162,8 +162,23 @@ class Project {
             });
     }
 
+    validatePaymentActions() {
+        cy.get(el.paymentActions)
+            .should('be.visible')
+            .within(() => {
+                cy.contains('Ações disponíveis para você').should('be.visible');
+                cy.contains('p', 'Criar Despacho de Pagamento').should('be.visible');
+                cy.get(el.createDPButton).should('be.visible');
+                cy.contains('button', 'Conferir Histórico').should('be.visible');
+            });
+    }
+
     validateOpeningActionsAbsent() {
         cy.get(el.openingActions).should('not.exist');
+    }
+
+    validatePaymentActionsAbsent() {
+        cy.get(el.paymentActions).should('not.exist');
     }
 
     validateFilterPhase(phase) {
