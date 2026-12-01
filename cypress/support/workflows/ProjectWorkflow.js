@@ -27,7 +27,7 @@ class ProjectWorkflow {
         cy.location('search').should((search) => {
             expect(new URLSearchParams(search).get('phase'), 'fase na URL').to.equal(phaseQuery);
         });
-        Project.validateListedProjectsByPhase(phase, expectedNups);
+        Project.validateListedProjectPhases(phase, expectedNups);
     }
 
     clearPhaseFilterAndValidateProjectVisible(projectNup) {
@@ -56,6 +56,28 @@ class ProjectWorkflow {
         Project.clickCancelDocumentButton();
 
         Project.validateDocumentCreated(project.nup ?? project.projectNup, documentType.chip);
+    }
+
+    assignSupervisor({ project, phase }) {
+        const projectNup = project.nup ?? project.projectNup;
+
+        this.filterByPhase(phase);
+        Project.findProjectByProjectNup(projectNup);
+        Project.validateCurrentPhase(projectNup, phase);
+        Project.selectProject(projectNup);
+        Project.clickAssignSupervisorButton();
+
+        return Project.selectAvailableSupervisor().then((supervisorName) => {
+            Project.clickSaveSupervisorButton();
+            Project.verifySupervisorAssignmentSaved();
+
+            return cy.wrap(supervisorName);
+        });
+    }
+
+    validateSupervisorAssigned({ notice, project, supervisorName }) {
+        this.accessProjectDetails({ notice, project });
+        Project.validatePrincipalSupervisor(supervisorName);
     }
 }
 
