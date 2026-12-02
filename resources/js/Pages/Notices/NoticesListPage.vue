@@ -54,6 +54,7 @@ const headers = [
     { title: 'Título', key: 'titulo', align: 'start', sortable: false },
     { title: 'Status', key: 'status', align: 'center', sortable: false },
     { title: 'Tipo de instrumento', key: 'type_ins', align: 'center', sortable: false },
+    { title: 'Natureza', key: 'is_cnpj', align: 'center', sortable: false },
     { title: 'Nº do processo mãe', key: 'mae', align: 'center', sortable: false },
     { title: 'Criado em', key: 'created_at', align: 'center', sortable: false },
     { title: 'Acessar', key: 'acessar', align: 'center', sortable: false },
@@ -349,6 +350,18 @@ async function handleFileUpload(event) {
             <template #item.type_ins="{ item }">
                 <span class="titulo-truncado" data-cy="instrument-type-notices-list">{{ item.type_ins }}</span>
             </template>
+
+            <!-- Natureza do edital (CPF ou CNPJ) -->
+            <template #item.is_cnpj="{ item }">
+                <span
+                    class="nature-badge"
+                    :class="item.is_cnpj ? 'nature-badge--cnpj' : 'nature-badge--cpf'"
+                    data-cy="notice-nature-notices-list"
+                >
+                    {{ item.is_cnpj ? 'CNPJ' : 'CPF' }}
+                </span>
+            </template>
+
             <!-- Número do processo mãe -->
             <template #item.mae="{ item }">
                 <span v-if="item.numeroProcessoMae || item.mae" data-cy="notice-nup-notices-list">
@@ -502,6 +515,26 @@ async function handleFileUpload(event) {
     font-size: 0.75rem;
     font-weight: 500;
     white-space: nowrap;
+}
+
+.nature-badge {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.nature-badge--cpf {
+    background-color: #e8eaf6;
+    color: #283593;
+}
+
+.nature-badge--cnpj {
+    background-color: #fce4ec;
+    color: #ad1457;
 }
 
 .status-dot {

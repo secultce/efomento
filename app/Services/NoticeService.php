@@ -23,6 +23,7 @@ class NoticeService
                 'titulo' => $notice->name,
                 'mae' => $notice->nup,
                 'type_ins' => $notice->instrument_type,
+                'is_cnpj' => $notice->is_cnpj,
                 'monitoring_report_request_deadline' => $notice->monitoring_report_request_deadline?->value,
                 'status' => $this->resolveStatus($notice),
                 'url' => $notice->notice_url,
