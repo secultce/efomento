@@ -120,6 +120,27 @@ describe('Project Page', () => {
             Project.getProjectRowByNup(this.project.legal_analisys.nup).should('be.visible');
             Project.validatePaymentActionsAbsent();
         });
+
+        it('should filter projects in Monitoring Phase', function () {
+            // Arrange
+            const notice = this.notice.notice;
+            const project = this.project.monitoring;
+            const phase = PHASES.MONITORING;
+
+            ProjectWorkflow.accessProjectListByNotice(notice);
+            Project.validateMonitoringActionsAbsent();
+
+            // Act
+            ProjectWorkflow.filterByPhase(phase);
+
+            // Assert
+            ProjectWorkflow.validateProjectsFilteredByPhase({ project, phase, phaseQuery: 'monitoramento' });
+            Project.validateMonitoringActions();
+
+            Project.clearPhaseFilter();
+            Project.getProjectRowByNup(this.project.legal_analisys.nup).should('be.visible');
+            Project.validateMonitoringActionsAbsent();
+        });
     });
 
     describe('Supervisor Assignment', () => {

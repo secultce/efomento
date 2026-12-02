@@ -199,12 +199,28 @@ class Project {
             });
     }
 
+    validateMonitoringActions() {
+        cy.get(el.monitoringActions)
+            .should('be.visible')
+            .within(() => {
+                cy.contains('Ações disponíveis para você').should('be.visible');
+                cy.contains('p', 'Status').should('be.visible');
+                cy.contains('Nenhum relatório foi enviado.').should('be.visible');
+                cy.get(el.monitoringReportCard).should('not.exist');
+                cy.contains('button', 'Conferir histórico').should('be.visible');
+            });
+    }
+
     validateOpeningActionsAbsent() {
         cy.get(el.openingActions).should('not.exist');
     }
 
     validatePaymentActionsAbsent() {
         cy.get(el.paymentActions).should('not.exist');
+    }
+
+    validateMonitoringActionsAbsent() {
+        cy.get(el.monitoringActions).should('not.exist');
     }
 
     validateFilterPhase(phase) {
@@ -384,7 +400,7 @@ class Project {
         cy.contains(el.filterProjectPhaseCard, phase).should('be.visible').and('have.attr', 'data-selected', 'true');
     }
 
-    validateListedProjectsByPhase(phase, expectedNups) {
+    validateListedProjectPhases(phase, expectedNups) {
         const normalizedExpectedNups = expectedNups.map((nup) => this.normalizeNup(nup)).sort();
 
         cy.get(el.projectList)

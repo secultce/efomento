@@ -27,7 +27,7 @@ class ProjectWorkflow {
         cy.location('search').should((search) => {
             expect(new URLSearchParams(search).get('phase'), 'fase na URL').to.equal(phaseQuery);
         });
-        Project.validateListedProjectsByPhase(phase, expectedNups);
+        Project.validateListedProjectPhases(phase, expectedNups);
     }
 
     clearPhaseFilterAndValidateProjectVisible(projectNup) {
