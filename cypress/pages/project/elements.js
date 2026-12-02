@@ -3,6 +3,7 @@ export const elements = {
     filterProjectPhaseCard: '[data-cy=filter-phase-card]',
     showAllAgentsButton: '[data-cy=show-all-agents]',
     openingActions: '[data-cy=opening-actions]',
+    formalizationActions: 'aside[aria-label="Ações disponíveis para você"]',
     paymentActions: '[data-cy=payment-actions]',
     monitoringActions: '[data-cy=monitoring-actions]',
     monitoringReportCard: '[data-cy=report-monitoring-card]',

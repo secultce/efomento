@@ -53,6 +53,7 @@ describe('Project Page', () => {
             cy.fixture('openingTramit').as('openingTramit');
             ProjectWorkflow.accessProjectListByNotice(this.notice.notice);
             Project.validateOpeningActionsAbsent();
+            Project.getListedProjectNups().as('unfilteredNups', { type: 'static' });
         });
 
         it('should filter projects in Opening Phase', function () {
@@ -67,7 +68,7 @@ describe('Project Page', () => {
             ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'abertura' });
             Project.validateOpeningActions();
 
-            ProjectWorkflow.clearPhaseFilterAndValidateProjectVisible(this.project.legal_analisys.nup);
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
         });
 
         it('should filter projects in Legal Analysis Phase', function () {
@@ -82,48 +83,57 @@ describe('Project Page', () => {
             ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'analise_juridica' });
             Project.validateOpeningActionsAbsent();
 
-            ProjectWorkflow.clearPhaseFilterAndValidateProjectVisible(this.project.opening.nup);
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
+        });
+
+        it('should filter projects in Formalization Phase', function () {
+            // Arrange
+            const expectedNups = [this.project.formalization.nup];
+            const phase = PHASES.FORMALIZATION;
+
+            // Act
+            ProjectWorkflow.filterByPhase(phase);
+
+            // Assert
+            ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'formalizacao' });
+            Project.validateFormalizationActions();
+
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
         });
 
         it('should filter projects in Payment Phase', function () {
             // Arrange
-            const notice = this.notice.notice;
-            const project = this.project.payment;
+            const expectedNups = [this.project.payment.nup];
             const phase = PHASES.PAYMENT;
 
-            ProjectWorkflow.accessProjectListByNotice(notice);
             Project.validatePaymentActionsAbsent();
 
             // Act
             ProjectWorkflow.filterByPhase(phase);
 
             // Assert
-            ProjectWorkflow.validateProjectsFilteredByPhase({ project, phase, phaseQuery: 'pagamento' });
+            ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'pagamento' });
             Project.validatePaymentActions();
 
-            Project.clearPhaseFilter();
-            Project.getProjectRowByNup(this.project.legal_analisys.nup).should('be.visible');
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
             Project.validatePaymentActionsAbsent();
         });
 
         it('should filter projects in Monitoring Phase', function () {
             // Arrange
-            const notice = this.notice.notice;
-            const project = this.project.monitoring;
+            const expectedNups = [this.project.monitoring.nup];
             const phase = PHASES.MONITORING;
 
-            ProjectWorkflow.accessProjectListByNotice(notice);
             Project.validateMonitoringActionsAbsent();
 
             // Act
             ProjectWorkflow.filterByPhase(phase);
 
             // Assert
-            ProjectWorkflow.validateProjectsFilteredByPhase({ project, phase, phaseQuery: 'monitoramento' });
+            ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'monitoramento' });
             Project.validateMonitoringActions();
 
-            Project.clearPhaseFilter();
-            Project.getProjectRowByNup(this.project.legal_analisys.nup).should('be.visible');
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
             Project.validateMonitoringActionsAbsent();
         });
     });
