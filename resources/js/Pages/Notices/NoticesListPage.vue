@@ -46,15 +46,24 @@ function getStatusColor(status) {
     return statusColors[status] ?? { text: '#1565c0', badge: '#bbdefb' };
 }
 
+const PERSON_TYPE_CPF = 'Pessoa física';
+const PERSON_TYPE_CNPJ = 'Pessoa jurídica';
+
+const personTypeOptions = [PERSON_TYPE_CPF, PERSON_TYPE_CNPJ];
+
+function getPersonType(item) {
+    return item.is_cnpj ? PERSON_TYPE_CNPJ : PERSON_TYPE_CPF;
+}
+
 const itemsPerPageOptions = [10, 25, 50];
 
 // ─── Headers da tabela ────────────────────────────────────────────────────────
 
 const headers = [
     { title: 'Título', key: 'titulo', align: 'start', sortable: false },
+    { title: 'Tipo de pessoa', key: 'is_cnpj', align: 'center', sortable: false },
     { title: 'Status', key: 'status', align: 'center', sortable: false },
     { title: 'Tipo de instrumento', key: 'type_ins', align: 'center', sortable: false },
-    { title: 'Natureza', key: 'is_cnpj', align: 'center', sortable: false },
     { title: 'Nº do processo mãe', key: 'mae', align: 'center', sortable: false },
     { title: 'Criado em', key: 'created_at', align: 'center', sortable: false },
     { title: 'Acessar', key: 'acessar', align: 'center', sortable: false },
@@ -62,6 +71,7 @@ const headers = [
 
 // ─── Estado ───────────────────────────────────────────────────────────────────
 
+const selectedPersonType = ref(null);
 const selectedStatus = ref(null);
 const selectedInstrument = ref(null);
 const page = ref(1);
@@ -73,6 +83,10 @@ const itens = computed(() => (props.notices.length ? props.notices : []));
 
 const itensFiltrados = computed(() => {
     let lista = itens.value;
+
+    if (selectedPersonType.value) {
+        lista = lista.filter((item) => getPersonType(item) === selectedPersonType.value);
+    }
 
     if (selectedStatus.value) {
         lista = lista.filter((item) => item.status === selectedStatus.value);
@@ -88,7 +102,7 @@ const itensFiltrados = computed(() => {
 });
 
 // Reseta para página 1 sempre que qualquer filtro mudar
-watch([() => props.search, selectedStatus, selectedInstrument], () => {
+watch([() => props.search, selectedPersonType, selectedStatus, selectedInstrument], () => {
     page.value = 1;
 });
 
@@ -272,7 +286,7 @@ async function handleFileUpload(event) {
         </div>
         <!-- ── Filtros ────────────────────────────────────────────────────── -->
         <v-row dense class="mb-4">
-            <v-col cols="12" md="4">
+            <v-col cols="12" sm="6" md="3">
                 <v-text-field
                     :model-value="search"
                     placeholder="Busque editais específicos"
@@ -287,7 +301,21 @@ async function handleFileUpload(event) {
                 />
             </v-col>
 
-            <v-col cols="12" md="4">
+            <v-col cols="12" sm="6" md="3">
+                <v-select
+                    v-model="selectedPersonType"
+                    :items="personTypeOptions"
+                    placeholder="Filtrar por tipo de pessoa"
+                    variant="outlined"
+                    density="compact"
+                    rounded="lg"
+                    hide-details
+                    clearable
+                    data-cy="filter-notice-by-person-type-notices-list"
+                />
+            </v-col>
+
+            <v-col cols="12" sm="6" md="3">
                 <v-select
                     v-model="selectedStatus"
                     :items="statusOptions"
@@ -302,7 +330,7 @@ async function handleFileUpload(event) {
                 />
             </v-col>
 
-            <v-col cols="12" md="4">
+            <v-col cols="12" sm="6" md="3">
                 <v-select
                     v-model="selectedInstrument"
                     :items="instrumentOptions"
@@ -331,6 +359,14 @@ async function handleFileUpload(event) {
                 <span class="notice-title" data-cy="notice-title-notices-list">{{ item.titulo }}</span>
             </template>
 
+            <!-- Tipo de pessoa (CNPJ = jurídica, demais = física) -->
+            <template #item.is_cnpj="{ item }">
+                <span class="status-badge person-type-badge" data-cy="notice-person-type-notices-list">
+                    <span class="status-dot person-type-dot">•</span>
+                    {{ getPersonType(item) }}
+                </span>
+            </template>
+
             <!-- Badge de status -->
             <template #item.status="{ item }">
                 <span
@@ -349,17 +385,6 @@ async function handleFileUpload(event) {
             <!-- Tipo de instrumento -->
             <template #item.type_ins="{ item }">
                 <span class="titulo-truncado" data-cy="instrument-type-notices-list">{{ item.type_ins }}</span>
-            </template>
-
-            <!-- Natureza do edital (CPF ou CNPJ) -->
-            <template #item.is_cnpj="{ item }">
-                <span
-                    class="nature-badge"
-                    :class="item.is_cnpj ? 'nature-badge--cnpj' : 'nature-badge--cpf'"
-                    data-cy="notice-nature-notices-list"
-                >
-                    {{ item.is_cnpj ? 'CNPJ' : 'CPF' }}
-                </span>
             </template>
 
             <!-- Número do processo mãe -->
@@ -517,29 +542,17 @@ async function handleFileUpload(event) {
     white-space: nowrap;
 }
 
-.nature-badge {
-    display: inline-flex;
-    align-items: center;
-    border-radius: 999px;
-    padding: 3px 10px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.nature-badge--cpf {
-    background-color: #e8eaf6;
-    color: #283593;
-}
-
-.nature-badge--cnpj {
-    background-color: #fce4ec;
-    color: #ad1457;
-}
-
 .status-dot {
     font-size: 1rem;
     line-height: 1;
     color: #1565c0;
+}
+.person-type-badge {
+    background-color: #f5f5f5;
+    color: #012544;
+}
+
+.person-type-dot {
+    color: #008344;
 }
 </style>
