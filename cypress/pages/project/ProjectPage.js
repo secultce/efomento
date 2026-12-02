@@ -162,6 +162,32 @@ class Project {
             });
     }
 
+    validateFormalizationActions() {
+        const documents = [
+            ['Termo de Execução Cultural', 'Criar termo de execução cultural (TC)'],
+            ['Extrato do Termo', 'Criar extrato do termo (ET)'],
+            ['Parecer Jurídico', 'Criar parecer jurídico (PJ)'],
+        ];
+
+        cy.get(el.formalizationActions)
+            .should('be.visible')
+            .within(() => {
+                cy.contains('Ações disponíveis para você').should('be.visible');
+
+                documents.forEach(([title, createLabel]) => {
+                    cy.contains('p', title).should('be.visible');
+                    cy.contains('button', createLabel).should('be.visible');
+                });
+
+                ['Baixar todos', 'Conferir documentos'].forEach((label) => {
+                    cy.get('button')
+                        .filter((_, button) => button.textContent.trim() === label)
+                        .should('have.length', documents.length)
+                        .each(($button) => expect($button).to.be.visible);
+                });
+            });
+    }
+
     validatePaymentActions() {
         cy.get(el.paymentActions)
             .should('be.visible')
@@ -188,6 +214,18 @@ class Project {
             });
     }
 
+    validateMonitoringActions() {
+        cy.get(el.monitoringActions)
+            .should('be.visible')
+            .within(() => {
+                cy.contains('Ações disponíveis para você').should('be.visible');
+                cy.contains('p', 'Status').should('be.visible');
+                cy.contains('Nenhum relatório foi enviado.').should('be.visible');
+                cy.get(el.monitoringReportCard).should('not.exist');
+                cy.contains('button', 'Conferir histórico').should('be.visible');
+            });
+    }
+
     validateOpeningActionsAbsent() {
         cy.get(el.openingActions).should('not.exist');
     }
@@ -198,6 +236,10 @@ class Project {
 
     validateBudgetActionsAbsent() {
         cy.get(el.budgetActions).should('not.exist');
+    }
+
+    validateMonitoringActionsAbsent() {
+        cy.get(el.monitoringActions).should('not.exist');
     }
 
     validateFilterPhase(phase) {
@@ -377,14 +419,43 @@ class Project {
         cy.contains(el.filterProjectPhaseCard, phase).should('be.visible').and('have.attr', 'data-selected', 'true');
     }
 
-    validateListedProjectPhases(phase) {
+    readListedProjectNups($rows) {
+        return Array.from($rows, (row) =>
+            this.normalizeNup(Cypress.$(row).find(el.projectNupProjectList).text())
+        ).sort();
+    }
+
+    getListedProjectNups() {
+        return cy
+            .get(el.projectList)
+            .find(el.rowTableProjectList)
+            .then(($rows) => this.readListedProjectNups($rows));
+    }
+
+    validateListedProjectNups(expectedNups) {
         cy.get(el.projectList)
-            .find(el.projectPhase)
-            .should(($cells) => {
-                expect($cells, 'projetos na lista filtrada').to.have.length.greaterThan(0);
-                $cells.each((_, cell) => {
-                    expect(cell.textContent.trim(), 'fase do projeto na lista').to.equal(phase);
+            .find(el.rowTableProjectList)
+            .should(($rows) => {
+                expect(this.readListedProjectNups($rows), 'NUPs após limpar o filtro').to.deep.equal(expectedNups);
+            });
+    }
+
+    validateListedProjectPhases(phase, expectedNups) {
+        const normalizedExpectedNups = expectedNups.map((nup) => this.normalizeNup(nup)).sort();
+
+        cy.get(el.projectList)
+            .find(el.rowTableProjectList)
+            .should(($rows) => {
+                const actualNups = Array.from($rows, (row) => {
+                    const $row = Cypress.$(row);
+                    const nup = this.normalizeNup($row.find(el.projectNupProjectList).text());
+
+                    expect($row.find(el.projectPhase).text().trim(), `fase do projeto ${nup}`).to.equal(phase);
+
+                    return nup;
                 });
+
+                expect(actualNups.sort(), 'NUPs da lista filtrada').to.deep.equal(normalizedExpectedNups);
             });
     }
 

@@ -49,67 +49,109 @@ describe('Project Page', () => {
     });
 
     describe('Filter Functionality', () => {
+        beforeEach(function () {
+            cy.fixture('openingTramit').as('openingTramit');
+            ProjectWorkflow.accessProjectListByNotice(this.notice.notice);
+            Project.validateOpeningActionsAbsent();
+            Project.getListedProjectNups().as('unfilteredNups', { type: 'static' });
+        });
+
         it('should filter projects in Opening Phase', function () {
             // Arrange
-            const notice = this.notice.notice;
-            const project = this.project.opening;
+            const expectedNups = [this.project.opening.nup, ...Object.values(this.openingTramit).map(({ nup }) => nup)];
             const phase = PHASES.OPENING;
-
-            ProjectWorkflow.accessProjectListByNotice(notice);
-            Project.validateOpeningActionsAbsent();
 
             // Act
             ProjectWorkflow.filterByPhase(phase);
 
             // Assert
-            ProjectWorkflow.validateProjectsFilteredByPhase({ project, phase, phaseQuery: 'abertura' });
+            ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'abertura' });
             Project.validateOpeningActions();
 
-            Project.clearPhaseFilter();
-            Project.getProjectRowByNup(this.project.legal_analisys.nup).should('be.visible');
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
+        });
+
+        it('should filter projects in Legal Analysis Phase', function () {
+            // Arrange
+            const expectedNups = [this.project.legal_analisys.nup];
+            const phase = PHASES.LEGAL_ANALYSIS;
+
+            // Act
+            ProjectWorkflow.filterByPhase(phase);
+
+            // Assert
+            ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'analise_juridica' });
             Project.validateOpeningActionsAbsent();
+
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
+        });
+
+        it('should filter projects in Formalization Phase', function () {
+            // Arrange
+            const expectedNups = [this.project.formalization.nup];
+            const phase = PHASES.FORMALIZATION;
+
+            // Act
+            ProjectWorkflow.filterByPhase(phase);
+
+            // Assert
+            ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'formalizacao' });
+            Project.validateFormalizationActions();
+
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
         });
 
         it('should filter projects in Payment Phase', function () {
             // Arrange
-            const notice = this.notice.notice;
-            const project = this.project.payment;
+            const expectedNups = [this.project.payment.nup];
             const phase = PHASES.PAYMENT;
 
-            ProjectWorkflow.accessProjectListByNotice(notice);
             Project.validatePaymentActionsAbsent();
 
             // Act
             ProjectWorkflow.filterByPhase(phase);
 
             // Assert
-            ProjectWorkflow.validateProjectsFilteredByPhase({ project, phase, phaseQuery: 'pagamento' });
+            ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'pagamento' });
             Project.validatePaymentActions();
 
-            Project.clearPhaseFilter();
-            Project.getProjectRowByNup(this.project.legal_analisys.nup).should('be.visible');
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
             Project.validatePaymentActionsAbsent();
         });
 
-        it.only('should filter projects in Budgetary Phase', function () {
+        it('should filter projects in Budgetary Phase', function () {
             // Arrange
-            const notice = this.notice.notice;
-            const project = this.project.budgetary;
+            const expectedNups = [this.project.budgetary.nup];
             const phase = PHASES.BUDGET;
 
-            ProjectWorkflow.accessProjectListByNotice(notice);
             Project.validateBudgetActionsAbsent();
 
             // Act
             ProjectWorkflow.filterByPhase(phase);
 
             // Assert
-            ProjectWorkflow.validateProjectsFilteredByPhase({ project, phase, phaseQuery: 'orcamento' });
+            ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'orcamento' });
             Project.validateBudgetActions();
 
-            Project.clearPhaseFilter();
-            Project.getProjectRowByNup(this.project.legal_analisys.nup).should('be.visible');
-            // Project.validateBudgetActionsAbsent();
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
+        });
+
+        it('should filter projects in Monitoring Phase', function () {
+            // Arrange
+            const expectedNups = [this.project.monitoring.nup];
+            const phase = PHASES.MONITORING;
+
+            Project.validateMonitoringActionsAbsent();
+
+            // Act
+            ProjectWorkflow.filterByPhase(phase);
+
+            // Assert
+            ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'monitoramento' });
+            Project.validateMonitoringActions();
+
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
+            Project.validateMonitoringActionsAbsent();
         });
     });
 
