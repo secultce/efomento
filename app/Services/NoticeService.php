@@ -74,15 +74,30 @@ class NoticeService
             throw new BusinessRuleException('Edital sem id externo.');
         }
 
-        return Notice::query()->firstOrCreate(
+        $syncedAttributes = [
+            'use_agent_relation_institution' => data_get($notice, 'useAgentRelationInstituicao'),
+        ];
+
+        $model = Notice::query()->firstOrCreate(
             [
                 'external_id' => $externalId,
             ],
             [
                 'name' => data_get($notice, 'name') ?: 'Edital sem nome',
                 'notice_url' => data_get($notice, 'singleUrl'),
+                ...$syncedAttributes,
             ]
         );
+
+        // Editais já existentes: atualiza apenas os campos sincronizados,
+        // preservando nome/URL que possam ter sido editados manualmente.
+        $model->fill($syncedAttributes);
+
+        if ($model->isDirty()) {
+            $model->save();
+        }
+
+        return $model;
     }
 
     public function update(Notice $notice, array $data): Notice

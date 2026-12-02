@@ -110,6 +110,17 @@ export const viewSections = [
         ],
     },
     {
+        key: 'noticeType',
+        tabs: ['opening'],
+        title: 'Dados do edital',
+        fields: [
+            {
+                label: 'Tipo de edital',
+                compute: (project) => (project.notice?.is_cnpj ? 'CNPJ (Pessoa Jurídica)' : 'CPF (Pessoa Física)'),
+            },
+        ],
+    },
+    {
         key: 'agentProject',
         tabs: ['opening', 'formalization', 'legalAnalysis'],
         title: 'Dados do agente e do projeto',
