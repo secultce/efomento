@@ -49,25 +49,40 @@ describe('Project Page', () => {
     });
 
     describe('Filter Functionality', () => {
+        beforeEach(function () {
+            cy.fixture('openingTramit').as('openingTramit');
+            ProjectWorkflow.accessProjectListByNotice(this.notice.notice);
+            Project.validateOpeningActionsAbsent();
+        });
+
         it('should filter projects in Opening Phase', function () {
             // Arrange
-            const notice = this.notice.notice;
-            const project = this.project.opening;
+            const expectedNups = [this.project.opening.nup, ...Object.values(this.openingTramit).map(({ nup }) => nup)];
             const phase = PHASES.OPENING;
-
-            ProjectWorkflow.accessProjectListByNotice(notice);
-            Project.validateOpeningActionsAbsent();
 
             // Act
             ProjectWorkflow.filterByPhase(phase);
 
             // Assert
-            ProjectWorkflow.validateProjectsFilteredByPhase({ project, phase, phaseQuery: 'abertura' });
+            ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'abertura' });
             Project.validateOpeningActions();
 
-            Project.clearPhaseFilter();
-            Project.getProjectRowByNup(this.project.legal_analisys.nup).should('be.visible');
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectVisible(this.project.legal_analisys.nup);
+        });
+
+        it('should filter projects in Legal Analysis Phase', function () {
+            // Arrange
+            const expectedNups = [this.project.legal_analisys.nup];
+            const phase = PHASES.LEGAL_ANALYSIS;
+
+            // Act
+            ProjectWorkflow.filterByPhase(phase);
+
+            // Assert
+            ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'analise_juridica' });
             Project.validateOpeningActionsAbsent();
+
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectVisible(this.project.opening.nup);
         });
 
         it('should filter projects in Payment Phase', function () {
