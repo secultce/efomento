@@ -81,6 +81,7 @@ services:
         UID: ${UID}
         GID: ${GID}
     container_name: efomento-queue
+    restart: unless-stopped
     environment:
       REVERB_HOST: reverb
       REVERB_PORT: 8080
@@ -133,6 +134,7 @@ services:
         UID: ${UID}
         GID: ${GID}
     container_name: efomento-queue-files
+    restart: unless-stopped
     volumes:
       - .:/var/www
     depends_on:
