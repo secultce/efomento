@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import SplitScreenTab from '@/Components/SplitScreenTab.vue';
 import SectionChips from '@/Components/SectionChips.vue';
 import SectionContent from '@/Components/SectionContent.vue';
+import RegistrationPhasesModal from '@/Components/RegistrationPhasesModal.vue';
 import SectionForm from '@/Components/SectionForm.vue';
 import AuxLinks from '@/Components/AuxLinks.vue';
 import { getViewSections } from '@/Schemas/viewSections';
@@ -343,6 +344,11 @@ const permissionMessage = computed(() => {
 
 const activeViewIndex = ref('all');
 const activeEditIndex = ref('all');
+
+// Edital CNPJ (Mapas exige vínculo com instituição): avisa que o projeto é de pessoa jurídica.
+const isCnpjNotice = computed(() => Boolean(props.project.notice?.is_cnpj));
+const registrationPhases = computed(() => props.project.registration_phases ?? []);
+const registrationPhasesOpen = ref(false);
 </script>
 <template>
     <split-screen-tab value="opening">
@@ -353,6 +359,27 @@ const activeEditIndex = ref('all');
                     <p class="text-sm text-gray-600">Utilize os filtros abaixo para navegar entre os dados</p>
                 </div>
                 <section-chips v-model="activeViewIndex" :sections="viewSections" show-all-option />
+                <div
+                    v-if="isCnpjNotice"
+                    class="rounded-[10px] bg-[#F4F5F7] px-4 py-2 text-base text-[#1A1A1A]"
+                    data-cy="opening-person-type-notice"
+                >
+                    Esse projeto é de <strong>pessoa jurídica.</strong> Para verificar os dados,
+                    <button
+                        type="button"
+                        class="font-bold text-[#004F93] underline disabled:cursor-not-allowed disabled:opacity-50"
+                        :disabled="!registrationPhases.length"
+                        data-cy="opening-person-type-registration-link"
+                        @click="registrationPhasesOpen = true"
+                    >
+                        confira a ficha de inscrição
+                    </button>
+                    <registration-phases-modal
+                        v-model="registrationPhasesOpen"
+                        :phases="registrationPhases"
+                        :total-phases="project.total_phases"
+                    />
+                </div>
                 <div class="mt-4 space-y-8">
                     <template v-for="(section, index) in viewSections" :key="'view-' + section.title">
                         <section-content
