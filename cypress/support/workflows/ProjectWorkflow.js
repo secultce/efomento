@@ -30,9 +30,9 @@ class ProjectWorkflow {
         Project.validateListedProjectPhases(phase, expectedNups);
     }
 
-    clearPhaseFilterAndValidateProjectVisible(projectNup) {
+    clearPhaseFilterAndValidateProjectList(expectedNups) {
         Project.clearPhaseFilter();
-        Project.getProjectRowByNup(projectNup).should('be.visible');
+        Project.validateListedProjectNups(expectedNups);
         Project.validateOpeningActionsAbsent();
     }
 

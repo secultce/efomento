@@ -400,6 +400,27 @@ class Project {
         cy.contains(el.filterProjectPhaseCard, phase).should('be.visible').and('have.attr', 'data-selected', 'true');
     }
 
+    readListedProjectNups($rows) {
+        return Array.from($rows, (row) =>
+            this.normalizeNup(Cypress.$(row).find(el.projectNupProjectList).text())
+        ).sort();
+    }
+
+    getListedProjectNups() {
+        return cy
+            .get(el.projectList)
+            .find(el.rowTableProjectList)
+            .then(($rows) => this.readListedProjectNups($rows));
+    }
+
+    validateListedProjectNups(expectedNups) {
+        cy.get(el.projectList)
+            .find(el.rowTableProjectList)
+            .should(($rows) => {
+                expect(this.readListedProjectNups($rows), 'NUPs após limpar o filtro').to.deep.equal(expectedNups);
+            });
+    }
+
     validateListedProjectPhases(phase, expectedNups) {
         const normalizedExpectedNups = expectedNups.map((nup) => this.normalizeNup(nup)).sort();
 
