@@ -134,6 +134,33 @@ describe('Project Page', () => {
             Project.validateBudgetActions();
 
             ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
+            Project.validateBudgetActionsAbsent();
+        });
+
+        it('should hide Budgetary actions when switching phases and restore them when returning', function () {
+            // Arrange
+            const budgetFilter = {
+                expectedNups: [this.project.budgetary.nup],
+                phase: PHASES.BUDGET,
+                phaseQuery: 'orcamento',
+            };
+
+            ProjectWorkflow.filterByPhase(budgetFilter.phase);
+            ProjectWorkflow.validateProjectsFilteredByPhase(budgetFilter);
+            Project.validateBudgetActions();
+
+            // Act and assert: switch directly to another phase without clearing the filter.
+            ProjectWorkflow.filterByPhase(PHASES.PAYMENT);
+            ProjectWorkflow.validateProjectsFilteredByPhase({
+                expectedNups: [this.project.payment.nup],
+                phase: PHASES.PAYMENT,
+                phaseQuery: 'pagamento',
+            });
+            Project.validateBudgetActionsAbsent();
+
+            ProjectWorkflow.filterByPhase(budgetFilter.phase);
+            ProjectWorkflow.validateProjectsFilteredByPhase(budgetFilter);
+            Project.validateBudgetActions();
         });
 
         it('should filter projects in Monitoring Phase', function () {
