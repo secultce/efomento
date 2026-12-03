@@ -119,6 +119,50 @@ describe('Project Page', () => {
             Project.validatePaymentActionsAbsent();
         });
 
+        it('should filter projects in Budgetary Phase', function () {
+            // Arrange
+            const expectedNups = [this.project.budgetary.nup];
+            const phase = PHASES.BUDGET;
+
+            Project.validateBudgetActionsAbsent();
+
+            // Act
+            ProjectWorkflow.filterByPhase(phase);
+
+            // Assert
+            ProjectWorkflow.validateProjectsFilteredByPhase({ expectedNups, phase, phaseQuery: 'orcamento' });
+            Project.validateBudgetActions();
+
+            ProjectWorkflow.clearPhaseFilterAndValidateProjectList(this.unfilteredNups);
+            Project.validateBudgetActionsAbsent();
+        });
+
+        it('should hide Budgetary actions when switching phases and restore them when returning', function () {
+            // Arrange
+            const budgetFilter = {
+                expectedNups: [this.project.budgetary.nup],
+                phase: PHASES.BUDGET,
+                phaseQuery: 'orcamento',
+            };
+
+            ProjectWorkflow.filterByPhase(budgetFilter.phase);
+            ProjectWorkflow.validateProjectsFilteredByPhase(budgetFilter);
+            Project.validateBudgetActions();
+
+            // Act and assert: switch directly to another phase without clearing the filter.
+            ProjectWorkflow.filterByPhase(PHASES.PAYMENT);
+            ProjectWorkflow.validateProjectsFilteredByPhase({
+                expectedNups: [this.project.payment.nup],
+                phase: PHASES.PAYMENT,
+                phaseQuery: 'pagamento',
+            });
+            Project.validateBudgetActionsAbsent();
+
+            ProjectWorkflow.filterByPhase(budgetFilter.phase);
+            ProjectWorkflow.validateProjectsFilteredByPhase(budgetFilter);
+            Project.validateBudgetActions();
+        });
+
         it('should filter projects in Monitoring Phase', function () {
             // Arrange
             const expectedNups = [this.project.monitoring.nup];
