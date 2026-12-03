@@ -92,11 +92,14 @@ services:
         condition: service_healthy
       reverb:
         condition: service_healthy
+    # Aguarda o Reverb por até ~60s antes de iniciar o worker, para que jobs de broadcast
+    # não falhem logo após um reinício do daemon. Após o limite, o worker sobe mesmo assim,
+    # evitando travar as filas high/medium/details/default se o Reverb demorar ou estiver fora.
     command:
       [
         "sh",
         "-c",
-        "until php -r 'exit(@fsockopen(\"reverb\", 8080) ? 0 : 1);'; do sleep 2; done && php artisan queue:work --queue=high,medium,details,default --sleep=1 --tries=3 --timeout=240",
+        "for i in $$(seq 30); do php -r 'exit(@fsockopen(\"reverb\", 8080) ? 0 : 1);' && break; sleep 2; done; php artisan queue:work --queue=high,medium,details,default --sleep=1 --tries=3 --timeout=240",
       ]
     networks:
       - efomento
