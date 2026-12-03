@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\MonitoringReportRequestDeadline;
+use App\Enums\ProjectStageSlug;
+use App\Enums\ProjectStageStatus;
 use App\Models\BudgetAllocation;
 use App\Models\Monitoring;
 use App\Models\Notice;
@@ -188,6 +190,42 @@ class ProjectControllerTest extends TestCase
             ->has('supervisorsAvailable')
             ->has('currentStage')
         );
+    }
+
+    public function test_budget_stage_uses_alternative_label_in_filter_and_tab(): void
+    {
+        $notice = Notice::factory()->create();
+        $project = Project::factory()->create(['notice_id' => $notice->id]);
+
+        $this->assertSame('Orçamento', ProjectStageSlug::ORCAMENTO->label());
+
+        $this->actingAs($this->user)
+            ->get(route('notices.projects', $notice))
+            ->assertInertia(fn ($page) => $page
+                ->where('phases', fn ($phases) => $phases->pluck('title', 'value')->all() === [
+                    'abertura' => 'Abertura',
+                    'analise_juridica' => 'Análise Jurídica',
+                    'formalizacao' => 'Formalização',
+                    'orcamento' => 'Parcela',
+                    'pagamento' => 'Pagamento',
+                    'monitoramento' => 'Monitoramento',
+                ])
+            );
+
+        $this->actingAs($this->user)
+            ->get(route('notices.projects.show', [$notice, $project]))
+            ->assertInertia(fn ($page) => $page
+                ->where('stageAlternativeLabels.orcamento', 'Parcela')
+            );
+    }
+
+    public function test_project_phase_uses_alternative_label_in_budget_stage(): void
+    {
+        $project = Project::factory()->create();
+        $project->stages()->where('slug', ProjectStageSlug::ABERTURA)->update(['status' => ProjectStageStatus::APROVADO]);
+        $project->stages()->where('slug', ProjectStageSlug::ORCAMENTO)->update(['status' => ProjectStageStatus::EM_ANDAMENTO]);
+
+        $this->assertSame('Parcela', $project->fresh()->phase);
     }
 
     public function test_project_detail_shares_required_opening_documents_from_backend(): void

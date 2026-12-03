@@ -29,4 +29,20 @@ enum ProjectStageSlug: string implements HasLabel
             self::PRESTACAO_DE_CONTAS => 'Prestação de Contas',
         };
     }
+
+    public function alternativeLabel(): string
+    {
+        return match ($this) {
+            self::ORCAMENTO => 'Parcela',
+            default => $this->label(),
+        };
+    }
+
+    /** @return array<string, string> */
+    public static function alternativeLabels(): array
+    {
+        return collect(self::cases())
+            ->mapWithKeys(fn(self $stage) => [$stage->value => $stage->alternativeLabel()])
+            ->all();
+    }
 }

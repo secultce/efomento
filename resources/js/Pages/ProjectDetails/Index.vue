@@ -20,6 +20,7 @@ defineProps({
     openingStatus: { type: Array, default: () => [] },
     requiredOpeningDocuments: { type: Array, default: () => [] },
     currentStage: { type: Object, default: null },
+    stageAlternativeLabels: { type: Object, default: () => ({}) },
     canReturn: { type: Boolean, default: false },
     canAdvance: { type: Boolean, default: false },
     initialTab: { type: String, default: 'opening' },
@@ -57,6 +58,7 @@ defineProps({
                     :banks="banks"
                     :required-opening-documents="requiredOpeningDocuments"
                     :current-stage="currentStage"
+                    :stage-alternative-labels="stageAlternativeLabels"
                     :can-return="canReturn"
                     :can-advance="canAdvance"
                     :initial-tab="initialTab"
