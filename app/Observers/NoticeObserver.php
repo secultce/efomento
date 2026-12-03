@@ -27,8 +27,7 @@ class NoticeObserver
      */
     public function updated(Notice $notice): void
     {
-        //
-        if (! $notice->wasChanged()) {
+        if (! $this->hasNotifiableChanges($notice)) {
             return;
         }
 
@@ -38,6 +37,18 @@ class NoticeObserver
                 'Edital atualizado',
                 "O edital {$notice->name} foi atualizado"
             );
+    }
+
+    /**
+     * Ignora alterações feitas apenas pela sincronização com o Mapas Cultural
+     * (ex.: SyncNoticesJob), evitando notificar todos os usuários a cada sync.
+     * A alteração continua registrada na auditoria.
+     */
+    private function hasNotifiableChanges(Notice $notice): bool
+    {
+        $changed = array_keys($notice->getChanges());
+
+        return array_diff($changed, Notice::SILENT_SYNC_ATTRIBUTES) !== [];
     }
 
     /**

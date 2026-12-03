@@ -5,11 +5,14 @@ namespace Tests\Feature;
 use App\Jobs\SyncNoticeRegistrationsJob;
 use App\Jobs\SyncNoticesJob;
 use App\Models\Notice;
+use App\Models\User;
+use App\Notifications\AppNotification;
 use Illuminate\Bus\PendingBatch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -143,5 +146,57 @@ class SyncNoticesJobTest extends TestCase
 
         $this->assertTrue($notice->updated_at->equalTo($originalUpdatedAt));
         $this->assertSame($originalAudits, $notice->audits()->count());
+    }
+
+    public function test_sync_update_does_not_notify_users_but_is_audited(): void
+    {
+        Notification::fake();
+        User::factory()->count(3)->create();
+
+        $notice = Notice::factory()->create([
+            'external_id' => '7784',
+            'use_agent_relation_institution' => null,
+        ]);
+        $auditsBefore = $notice->audits()->count();
+
+        $this->fakePublishedNotices([
+            [
+                'id' => 7784,
+                'name' => 'Nome vindo do Mapas',
+                'singleUrl' => 'https://mapas.test/oportunidade/7784',
+                'useAgentRelationInstituicao' => 'required',
+            ],
+        ]);
+
+        $this->runJob();
+
+        $this->assertSame('required', $notice->refresh()->use_agent_relation_institution);
+        Notification::assertNothingSent();
+        $this->assertSame($auditsBefore + 1, $notice->audits()->count());
+    }
+
+    public function test_regular_notice_update_still_notifies_users(): void
+    {
+        Notification::fake();
+        $users = User::factory()->count(2)->create();
+        $notice = Notice::factory()->create();
+
+        $notice->update(['name' => 'Nome alterado manualmente']);
+
+        Notification::assertSentTo($users, AppNotification::class);
+    }
+
+    public function test_update_mixing_sync_and_regular_fields_still_notifies_users(): void
+    {
+        Notification::fake();
+        $users = User::factory()->count(2)->create();
+        $notice = Notice::factory()->create(['use_agent_relation_institution' => null]);
+
+        $notice->update([
+            'name' => 'Nome alterado manualmente',
+            'use_agent_relation_institution' => 'required',
+        ]);
+
+        Notification::assertSentTo($users, AppNotification::class);
     }
 }

@@ -20,6 +20,15 @@ class Notice extends Model implements Auditable
 
     public const AGENT_RELATION_REQUIRED = 'required';
 
+    /**
+     * Campos atualizados apenas pela sincronização com o Mapas Cultural.
+     * Alterações somente nesses campos não geram notificação aos usuários.
+     */
+    public const SILENT_SYNC_ATTRIBUTES = [
+        'use_agent_relation_institution',
+        'updated_at',
+    ];
+
     protected $table = 'notices';
 
     protected $fillable = [
