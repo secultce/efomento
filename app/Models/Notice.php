@@ -18,6 +18,17 @@ class Notice extends Model implements Auditable
 {
     use AuditableTrait, HasCreatedBy, HasFactory, HasFiles, SoftDeletes;
 
+    public const AGENT_RELATION_REQUIRED = 'required';
+
+    /**
+     * Campos atualizados apenas pela sincronização com o Mapas Cultural.
+     * Alterações somente nesses campos não geram notificação aos usuários.
+     */
+    public const SILENT_SYNC_ATTRIBUTES = [
+        'use_agent_relation_institution',
+        'updated_at',
+    ];
+
     protected $table = 'notices';
 
     protected $fillable = [
@@ -36,11 +47,13 @@ class Notice extends Model implements Auditable
         'budget_allocation_nup',
         'budget_allocation_request_date',
         'monitoring_report_request_deadline',
+        'use_agent_relation_institution',
         'created_by',
     ];
 
     protected $appends = [
         'monitoring_report_request_deadline_days',
+        'is_cnpj',
     ];
 
     protected $casts = [
@@ -54,6 +67,14 @@ class Notice extends Model implements Auditable
     public function getMonitoringReportRequestDeadlineDaysAttribute(): int
     {
         return ($this->monitoring_report_request_deadline ?? MonitoringReportRequestDeadline::PNAB)->days();
+    }
+
+    /**
+     * Edital do tipo CNPJ: o Mapas exige vínculo com instituição na inscrição.
+     */
+    public function getIsCnpjAttribute(): bool
+    {
+        return $this->use_agent_relation_institution === self::AGENT_RELATION_REQUIRED;
     }
 
     public function scopeSearch(Builder $query, ?string $search): Builder

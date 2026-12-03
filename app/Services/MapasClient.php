@@ -41,7 +41,7 @@ class MapasClient
     public function publishedNotices(): Collection
     {
         return collect($this->get('/api/opportunity/find', [
-            '@select' => 'id,name,singleUrl',
+            '@select' => 'id,name,singleUrl,useAgentRelationInstituicao',
             '@seals' => config('efomento.mapas_seal'),
             'publish_site' => 'EQ(Sim)',
         ], authenticated: false));
