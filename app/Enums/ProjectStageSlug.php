@@ -42,7 +42,7 @@ enum ProjectStageSlug: string implements HasLabel
     public static function alternativeLabels(): array
     {
         return collect(self::cases())
-            ->mapWithKeys(fn(self $stage) => [$stage->value => $stage->alternativeLabel()])
+            ->mapWithKeys(fn (self $stage) => [$stage->value => $stage->alternativeLabel()])
             ->all();
     }
 }
