@@ -108,7 +108,7 @@ class ProjectController extends Controller
                     return [
                         'value' => $stage->value,
 
-                        'title' => $stage->label(),
+                        'title' => $stage->alternativeLabel(),
 
                         'total' => (clone $phaseCountQuery)
                             ->whereHas('stages', function ($q) use ($stage) {
@@ -195,6 +195,7 @@ class ProjectController extends Controller
             'cgeAtendeStatus' => CgeAtendeStatus::options(),
             'openingStatus' => OpeningStatus::options(),
             'currentStage' => $currentStage,
+            'stageAlternativeLabels' => ProjectStageSlug::alternativeLabels(),
             'canReturn' => $this->userCanActOnStage($currentStage),
             'canAdvance' => $this->userCanActOnStage($currentStage),
             'initialTab' => $request->get('tab', 'opening'),

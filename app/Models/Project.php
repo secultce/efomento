@@ -116,7 +116,7 @@ class Project extends Model implements Auditable
 
     public function getPhaseAttribute(): string
     {
-        return $this->currentStage?->slug?->label() ?? 'Não Iniciado';
+        return $this->currentStage?->slug?->alternativeLabel() ?? 'Não Iniciado';
     }
 
     public function getPhaseSlugAttribute(): ?string
