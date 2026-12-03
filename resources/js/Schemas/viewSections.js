@@ -116,7 +116,11 @@ export const viewSections = [
         fields: [
             {
                 label: 'Tipo de edital',
-                compute: (project) => (project.notice?.is_cnpj ? 'CNPJ (Pessoa Jurídica)' : 'CPF (Pessoa Física)'),
+                compute: (project) => {
+                    if (!project.notice?.use_agent_relation_institution) return 'Não informado';
+
+                    return project.notice.is_cnpj ? 'CNPJ (Pessoa Jurídica)' : 'CPF (Pessoa Física)';
+                },
             },
         ],
     },

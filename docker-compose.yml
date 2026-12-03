@@ -96,7 +96,7 @@ services:
       [
         "sh",
         "-c",
-        "php artisan queue:work --queue=high,medium,details,default --sleep=1 --tries=3 --timeout=240",
+        "until php -r 'exit(@fsockopen(\"reverb\", 8080) ? 0 : 1);'; do sleep 2; done && php artisan queue:work --queue=high,medium,details,default --sleep=1 --tries=3 --timeout=240",
       ]
     networks:
       - efomento
@@ -109,6 +109,7 @@ services:
         UID: ${UID}
         GID: ${GID}
     container_name: efomento-reverb
+    restart: unless-stopped
     ports:
       - "8081:8080"
     volumes:
