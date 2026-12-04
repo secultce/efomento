@@ -14,6 +14,7 @@ use App\Enums\ProjectStageSlug;
 use App\Enums\ProjectStageStatus;
 use App\Enums\ReportStatus;
 use App\Enums\Role;
+use App\Http\Requests\Project\AssignExpenseNatureRequest;
 use App\Http\Requests\Project\CreateProjectDocumentRequest;
 use App\Http\Resources\DocumentResource;
 use App\Http\Resources\ProjectResource;
@@ -23,8 +24,11 @@ use App\Models\Project;
 use App\Models\ProjectStage;
 use App\Models\User;
 use App\Services\Documents\DocumentPlaceholderResolver;
+use App\Services\LegalAnalysisService;
 use App\Services\ProjectDocumentService;
+use App\Services\ProjectExpenseNatureService;
 use App\Services\ProjectSupervisorService;
+use App\Services\RegistrationPhaseFilesService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -32,9 +36,11 @@ class ProjectController extends Controller
 {
     public function __construct(
         private readonly DocumentPlaceholderResolver $placeholderResolver,
+        private readonly LegalAnalysisService $legalAnalysisService,
+        private readonly RegistrationPhaseFilesService $phaseFiles,
     ) {}
 
-    public function index(Request $request, Notice $notice)
+    public function index(Request $request, Notice $notice, ProjectExpenseNatureService $expenseNatureService)
     {
         $projectsQuery = $notice->projects()
             ->with([
@@ -102,7 +108,7 @@ class ProjectController extends Controller
                     return [
                         'value' => $stage->value,
 
-                        'title' => $stage->label(),
+                        'title' => $stage->alternativeLabel(),
 
                         'total' => (clone $phaseCountQuery)
                             ->whereHas('stages', function ($q) use ($stage) {
@@ -123,10 +129,12 @@ class ProjectController extends Controller
             'monitoringReportsCount' => $notice->projects()->whereHas('monitoring')->count(),
 
             'hasBudgetAllocations' => $notice->budgetAllocations()->exists(),
+
+            'availableExpenseNatures' => $expenseNatureService->availableOptions($notice),
         ]);
     }
 
-    public function projectDetail(Request $request, Notice $notice, Project $project)
+    public function projectDetail(Request $request, Notice $notice, Project $project, ProjectExpenseNatureService $expenseNatureService)
     {
         $project->load([
             'notice',
@@ -151,34 +159,34 @@ class ProjectController extends Controller
             'agent.latestSnapshot',
             'monitoringSnapshot',
             'stages',
-            // Só no show: o `data` de cada fase é grande demais para a listagem.
             'registrationPhases' => fn ($q) => $q->orderBy('phase_order'),
         ]);
+
+        $this->phaseFiles->attachLocalFiles($project);
 
         $project->documents->each(function ($document) use ($project) {
             $document->setRelation('project', $project);
             $this->placeholderResolver->prepare($document);
         });
-        $availableSupervisors = User::role(Role::monitoringRoles())
-            ->select('id', 'name', 'registration_number')
-            ->get();
-
-        $usersAvailableForFormalization = User::role(Role::formalizationRoles())
-            ->select('id', 'name', 'registration_number')
-            ->get();
-
         $currentStage = $project->currentStage;
 
+        // As consultas ficam em closures para não rodarem nos recarregamentos parciais, como o das props adiadas.
         return Inertia::render('ProjectDetails', [
             'project' => (new ProjectResource($project))->resolve(),
-            'supervisorsAvailable' => $availableSupervisors,
+            'supervisorsAvailable' => fn () => User::role(Role::monitoringRoles())
+                ->select('id', 'name', 'registration_number')
+                ->get(),
             'requiredOpeningDocuments' => collect(DocumentType::requiredForOpeningAdvance())
                 ->map(fn (DocumentType $type) => ['type' => $type->value, 'label' => $type->fullLabel()])
                 ->all(),
-            'usersAvailableForFormalization' => $usersAvailableForFormalization,
+            'usersAvailableForFormalization' => fn () => User::role(Role::formalizationRoles())
+                ->select('id', 'name', 'registration_number')
+                ->get(),
+            'legalAnalysis' => Inertia::defer(fn () => $this->legalAnalysisService->analysisPayload($project)),
             'agentStatus' => AgentStatus::options(),
             'accountType' => AccountType::options(),
-            'banks' => Bank::orderByRaw('code IS NULL')
+            'expenseNature' => $expenseNatureService->availableOptions($project->notice),
+            'banks' => fn () => Bank::orderByRaw('code IS NULL')
                 ->orderBy('code')
                 ->orderBy('name')
                 ->get(['id', 'code', 'name', 'short_name']),
@@ -187,10 +195,23 @@ class ProjectController extends Controller
             'cgeAtendeStatus' => CgeAtendeStatus::options(),
             'openingStatus' => OpeningStatus::options(),
             'currentStage' => $currentStage,
+            'stageAlternativeLabels' => ProjectStageSlug::alternativeLabels(),
             'canReturn' => $this->userCanActOnStage($currentStage),
             'canAdvance' => $this->userCanActOnStage($currentStage),
             'initialTab' => $request->get('tab', 'opening'),
         ]);
+    }
+
+    public function assignExpenseNature(
+        AssignExpenseNatureRequest $request,
+        ProjectExpenseNatureService $service
+    ) {
+        $service->assign(
+            $request->validated('selected_projects'),
+            $request->expenseNature(),
+        );
+
+        return back()->with('success', 'Natureza da despesa atribuída com sucesso!');
     }
 
     public function assignProjectSupervisor(Request $request, ProjectSupervisorService $service)

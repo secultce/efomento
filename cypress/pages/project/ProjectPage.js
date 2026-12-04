@@ -32,24 +32,21 @@ class Project {
     }
 
     getProjectData() {
-        const projects = [];
-
-        return cy.get(el.rowTableProjectList).then(($rows) => {
-            Cypress.$($rows).each((_, row) => {
+        return cy
+            .get(el.projectList)
+            .find(el.rowTableProjectList)
+            .filter((_, row) => {
                 const agentName = Cypress.$(row).find(el.agentNameProjectList).text().trim();
+                const projectNup = this.normalizeNup(Cypress.$(row).find(el.projectNupProjectList).text());
 
-                const projectNup = Cypress.$(row).find(el.projectNupProjectList).text().trim();
-
-                projects.push({
-                    agentName,
-                    projectNup: projectNup && projectNup !== '-' ? projectNup : null,
-                });
-            });
-
-            const project = Math.floor(Math.random() * projects.length);
-
-            return projects[project];
-        });
+                return agentName.length > 0 && projectNup.length > 0;
+            })
+            .should('have.length.greaterThan', 0)
+            .first()
+            .then(($row) => ({
+                agentName: $row.find(el.agentNameProjectList).text().trim(),
+                projectNup: $row.find(el.projectNupProjectList).text().trim(),
+            }));
     }
 
     findProjectByProjectNup(projectNup) {
@@ -90,25 +87,31 @@ class Project {
             delay: 50,
         });
 
-        cy.get(el.messageNoDataAvailable, { timeout: TIMEOUTS.SEARCH })
-            .should('be.visible')
-            .should('contain', 'No data available');
+        cy.get(el.noDataAvailableMessage, { timeout: TIMEOUTS.SEARCH }).should('be.visible');
     }
 
-    findProjectByAgentName() {
-        this.getProjectData().then((data) => {
-            const agentName = data.agentName;
+    verifySearchResultByInexistentNup() {
+        cy.get(el.noDataAvailableMessage, { timeout: TIMEOUTS.SEARCH })
+            .should('be.visible')
+            .should('contain', 'Não foi encontrado dados para sua pesquisa');
+    }
 
-            cy.log('agentName', agentName);
+    findProjectByAgentName(agentName) {
+        expect(agentName, 'Nome do agente utilizado na busca').to.be.a('string').and.not.be.empty;
 
-            cy.get(`${el.findProjectPageInput} input`, { timeout: TIMEOUTS.DEFAULT }).should('be.visible').clear();
+        cy.intercept('GET', '**/editais/*/projetos*', (request) => {
+            const url = new URL(request.url);
 
-            cy.get(`${el.findProjectPageInput} input`).type(agentName);
-
-            cy.get(el.projectList).within(() => {
-                cy.get(el.agentNameProjectList, { timeout: TIMEOUTS.SEARCH }).contains(agentName).should('be.visible');
-            });
+            if (/\/editais\/\d+\/projetos$/.test(url.pathname) && url.searchParams.get('search') === agentName) {
+                request.alias = 'searchProjectsByAgent';
+            }
         });
+
+        cy.get(`${el.findProjectPageInput} input`, { timeout: TIMEOUTS.DEFAULT }).should('be.visible').clear();
+
+        cy.get(`${el.findProjectPageInput} input`).type(agentName, { parseSpecialCharSequences: false });
+
+        return cy.wait('@searchProjectsByAgent').its('response.statusCode').should('eq', 200);
     }
 
     getProjectRowByNup(projectNup) {
@@ -130,6 +133,113 @@ class Project {
 
     clickFilterPhase(phase) {
         cy.get(el.filterProjectPhaseCard).contains(phase).should('be.visible').click();
+    }
+
+    clearPhaseFilter() {
+        cy.get(el.showAllAgentsButton).click();
+        cy.location('search').should((search) => {
+            expect(new URLSearchParams(search).has('phase'), 'filtro de fase na URL').to.be.false;
+        });
+    }
+
+    validateOpeningActions() {
+        cy.get(el.openingActions)
+            .should('be.visible')
+            .within(() => {
+                cy.contains('Ações disponíveis para você').should('be.visible');
+                cy.contains('p', 'Comunicação Interna').should('be.visible');
+                cy.contains('p', 'Termo de Execução Cultural').should('be.visible');
+                cy.get(el.createCIButton).should('be.visible');
+                cy.get(el.createTCButton).should('be.visible');
+                cy.get(el.reviewCIDocumentsButton).should('be.visible');
+                cy.get(el.reviewTCDocumentsButton).should('be.visible');
+                cy.get('button')
+                    .filter((_, button) => button.textContent.trim() === 'Baixar todos')
+                    .should('have.length', 2)
+                    .each(($button) => expect($button).to.be.visible);
+                cy.contains('button', 'Atribuir Fiscal').should('be.visible');
+                cy.contains('button', 'Conferir Histórico').should('be.visible');
+            });
+    }
+
+    validateFormalizationActions() {
+        const documents = [
+            ['Termo de Execução Cultural', 'Criar termo de execução cultural (TC)'],
+            ['Extrato do Termo', 'Criar extrato do termo (ET)'],
+            ['Parecer Jurídico', 'Criar parecer jurídico (PJ)'],
+        ];
+
+        cy.get(el.formalizationActions)
+            .should('be.visible')
+            .within(() => {
+                cy.contains('Ações disponíveis para você').should('be.visible');
+
+                documents.forEach(([title, createLabel]) => {
+                    cy.contains('p', title).should('be.visible');
+                    cy.contains('button', createLabel).should('be.visible');
+                });
+
+                ['Baixar todos', 'Conferir documentos'].forEach((label) => {
+                    cy.get('button')
+                        .filter((_, button) => button.textContent.trim() === label)
+                        .should('have.length', documents.length)
+                        .each(($button) => expect($button).to.be.visible);
+                });
+            });
+    }
+
+    validatePaymentActions() {
+        cy.get(el.paymentActions)
+            .should('be.visible')
+            .within(() => {
+                cy.contains('Ações disponíveis para você').should('be.visible');
+                cy.contains('p', 'Criar Despacho de Pagamento').should('be.visible');
+                cy.get(el.createDPButton).should('be.visible');
+                cy.contains('button', 'Conferir Histórico').should('be.visible');
+            });
+    }
+
+    validateBudgetActions() {
+        cy.get(el.budgetActions)
+            .should('be.visible')
+            .within(() => {
+                cy.contains('Ações disponíveis para você').should('be.visible');
+                cy.contains('p', 'Despacho Orçamentário').should('be.visible');
+                cy.get(el.createDOButton).should('be.visible');
+                cy.get('button')
+                    .filter((_, button) => button.textContent.trim() === 'Baixar todos')
+                    .should('have.length', 1)
+                    .each(($button) => expect($button).to.be.visible);
+                cy.contains('button', 'Conferir Histórico').should('be.visible');
+            });
+    }
+
+    validateMonitoringActions() {
+        cy.get(el.monitoringActions)
+            .should('be.visible')
+            .within(() => {
+                cy.contains('Ações disponíveis para você').should('be.visible');
+                cy.contains('p', 'Status').should('be.visible');
+                cy.contains('Nenhum relatório foi enviado.').should('be.visible');
+                cy.get(el.monitoringReportCard).should('not.exist');
+                cy.contains('button', 'Conferir histórico').should('be.visible');
+            });
+    }
+
+    validateOpeningActionsAbsent() {
+        cy.get(el.openingActions).should('not.exist');
+    }
+
+    validatePaymentActionsAbsent() {
+        cy.get(el.paymentActions).should('not.exist');
+    }
+
+    validateBudgetActionsAbsent() {
+        cy.get(el.budgetActions).should('not.exist');
+    }
+
+    validateMonitoringActionsAbsent() {
+        cy.get(el.monitoringActions).should('not.exist');
     }
 
     validateFilterPhase(phase) {
@@ -155,6 +265,41 @@ class Project {
         const { createButton, selectors } = documentType;
 
         cy.get(selectors.create, { timeout: TIMEOUTS.LONG }).should('be.visible').contains(createButton).click();
+    }
+
+    clickAssignSupervisorButton() {
+        cy.get(el.assignSupervisorButton).should('be.enabled').click();
+    }
+
+    selectAvailableSupervisor() {
+        cy.get(el.selectSupervisorSelect).click();
+
+        return cy
+            .get(el.supervisorOption)
+            .first()
+            .should('be.visible')
+            .then(($option) => {
+                const supervisorName = $option.text().trim();
+                expect(supervisorName, 'Nome do fiscal selecionado').not.to.be.empty;
+
+                cy.wrap($option).click();
+
+                return cy.wrap(supervisorName);
+            });
+    }
+
+    clickSaveSupervisorButton() {
+        cy.get(el.saveSupervisorButton).should('be.enabled').click();
+    }
+
+    verifySupervisorAssignmentSaved() {
+        cy.get(el.successAlert, { timeout: TIMEOUTS.LONG })
+            .contains('Sucesso ao atribuir fiscal ao projeto')
+            .should('be.visible');
+    }
+
+    validatePrincipalSupervisor(supervisorName) {
+        cy.get(el.principalSupervisorName).filter(':visible').should('have.text', supervisorName);
     }
 
     clickEditDocument(documentType) {
@@ -268,6 +413,77 @@ class Project {
                 expect(actualNup, 'NUP do projeto encontrado').to.equal(expectedNup);
             });
         });
+    }
+
+    validateSelectedPhase(phase) {
+        cy.contains(el.filterProjectPhaseCard, phase).should('be.visible').and('have.attr', 'data-selected', 'true');
+    }
+
+    readListedProjectNups($rows) {
+        return Array.from($rows, (row) =>
+            this.normalizeNup(Cypress.$(row).find(el.projectNupProjectList).text())
+        ).sort();
+    }
+
+    getListedProjectNups() {
+        return cy
+            .get(el.projectList)
+            .find(el.rowTableProjectList)
+            .then(($rows) => this.readListedProjectNups($rows));
+    }
+
+    validateListedProjectNups(expectedNups) {
+        cy.get(el.projectList)
+            .find(el.rowTableProjectList)
+            .should(($rows) => {
+                expect(this.readListedProjectNups($rows), 'NUPs após limpar o filtro').to.deep.equal(expectedNups);
+            });
+    }
+
+    validateListedProjectPhases(phase, expectedNups) {
+        const normalizedExpectedNups = expectedNups.map((nup) => this.normalizeNup(nup)).sort();
+
+        cy.get(el.projectList)
+            .find(el.rowTableProjectList)
+            .should(($rows) => {
+                const actualNups = Array.from($rows, (row) => {
+                    const $row = Cypress.$(row);
+                    const nup = this.normalizeNup($row.find(el.projectNupProjectList).text());
+
+                    expect($row.find(el.projectPhase).text().trim(), `fase do projeto ${nup}`).to.equal(phase);
+
+                    return nup;
+                });
+
+                expect(actualNups.sort(), 'NUPs da lista filtrada').to.deep.equal(normalizedExpectedNups);
+            });
+    }
+
+    verifySearchResultByAgent(agentName, projectNup) {
+        const normalizeName = (value) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+        const expectedWords = [...new Set((agentName.match(/\p{L}[\p{L}\p{M}]*/gu) ?? []).map(normalizeName))];
+        const expectedNup = this.normalizeNup(projectNup);
+
+        expect(expectedWords, 'Palavras do nome utilizadas na busca').to.have.length.greaterThan(0);
+
+        cy.get(el.projectList)
+            .find(el.rowTableProjectList)
+            .should(($rows) => {
+                expect($rows, 'Projetos encontrados').to.have.length.greaterThan(0);
+
+                const returnedNups = [];
+
+                $rows.each((_, row) => {
+                    const actualAgent = normalizeName(Cypress.$(row).find(el.agentNameProjectList).text());
+
+                    expectedWords.forEach((word) => {
+                        expect(actualAgent, `Agente do projeto encontrado deve conter "${word}"`).to.include(word);
+                    });
+                    returnedNups.push(this.normalizeNup(Cypress.$(row).find(el.projectNupProjectList).text()));
+                });
+
+                expect(returnedNups, 'NUP do projeto capturado antes da busca').to.include(expectedNup);
+            });
     }
 
     normalizeNup(value) {

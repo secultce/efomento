@@ -15,10 +15,12 @@ defineProps({
     deliberation: { type: Array, default: () => [] },
     cgeAtendeStatus: { type: Array, default: () => [] },
     accountType: { type: Array, default: () => [] },
+    expenseNature: { type: Array, default: () => [] },
     banks: { type: Array, default: () => [] },
     openingStatus: { type: Array, default: () => [] },
     requiredOpeningDocuments: { type: Array, default: () => [] },
     currentStage: { type: Object, default: null },
+    stageAlternativeLabels: { type: Object, default: () => ({}) },
     canReturn: { type: Boolean, default: false },
     canAdvance: { type: Boolean, default: false },
     initialTab: { type: String, default: 'opening' },
@@ -52,9 +54,11 @@ defineProps({
                     :deliberation="deliberation"
                     :cge-atende-status="cgeAtendeStatus"
                     :account-type="accountType"
+                    :expense-nature="expenseNature"
                     :banks="banks"
                     :required-opening-documents="requiredOpeningDocuments"
                     :current-stage="currentStage"
+                    :stage-alternative-labels="stageAlternativeLabels"
                     :can-return="canReturn"
                     :can-advance="canAdvance"
                     :initial-tab="initialTab"

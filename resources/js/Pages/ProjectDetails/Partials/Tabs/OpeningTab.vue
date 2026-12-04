@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import SplitScreenTab from '@/Components/SplitScreenTab.vue';
 import SectionChips from '@/Components/SectionChips.vue';
 import SectionContent from '@/Components/SectionContent.vue';
+import RegistrationPhasesModal from '@/Components/RegistrationPhasesModal.vue';
 import SectionForm from '@/Components/SectionForm.vue';
 import AuxLinks from '@/Components/AuxLinks.vue';
 import { getViewSections } from '@/Schemas/viewSections';
@@ -49,6 +50,10 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    expenseNature: {
+        type: Array,
+        default: () => [],
+    },
     banks: {
         type: Array,
         default: () => [],
@@ -86,6 +91,7 @@ const form = useForm({
         account_type: null,
         branch: null,
         account: null,
+        expense_nature: null,
         supervisors: [
             { id: null, registration_number: '', type: 'principal' },
             { id: null, registration_number: '', type: 'alternate' },
@@ -120,6 +126,7 @@ onMounted(() => {
         account_type: opening.account_type ?? null,
         branch: opening.branch ?? null,
         account: opening.account ?? null,
+        expense_nature: opening.expense_nature ?? null,
         supervisors: (() => {
             const principal = opening.supervisors?.find((s) => s.type === 'principal');
             const alternate = opening.supervisors?.find((s) => s.type === 'alternate');
@@ -219,7 +226,17 @@ const missingGeneratedDocuments = computed(() => {
 
 const hasGeneratedRequiredDocuments = computed(() => missingGeneratedDocuments.value.length === 0);
 
+const MISSING_ALLOCATION_SPREADSHEET_MESSAGE =
+    'A natureza da despesa depende da planilha de dotação orçamentária, que ainda não foi importada para este edital. Solicite ao setor orçamentário o upload da planilha antes de tramitar.';
+
+const hasExpenseNatureOptions = computed(() => props.expenseNature.length > 0);
+
 const tramit = () => {
+    if (!form.opening.expense_nature && !hasExpenseNatureOptions.value) {
+        showSnackbar(MISSING_ALLOCATION_SPREADSHEET_MESSAGE, 'warning');
+        return;
+    }
+
     if (!allRequiredFilled.value) {
         showValidationErrors.value = true;
         showSnackbar('Preencha e salve todos os campos obrigatórios em destaque antes de tramitar.', 'error');
@@ -283,6 +300,7 @@ const allRequiredFilled = computed(() => {
         opening.account_type &&
         hasText(opening.branch) &&
         hasText(opening.account) &&
+        opening.expense_nature &&
         hasPrincipalSupervisor.value
     );
 });
@@ -299,6 +317,7 @@ const errors = computed(() => {
         accountType: !form.opening.account_type ? standardMessage : null,
         branch: !hasText(form.opening.branch) ? standardMessage : null,
         account: !hasText(form.opening.account) ? standardMessage : null,
+        expenseNature: !form.opening.expense_nature ? standardMessage : null,
         principalSupervisor: !hasPrincipalSupervisor.value ? standardMessage : null,
     };
 });
@@ -325,6 +344,11 @@ const permissionMessage = computed(() => {
 
 const activeViewIndex = ref('all');
 const activeEditIndex = ref('all');
+
+// Edital CNPJ (Mapas exige vínculo com instituição): avisa que o projeto é de pessoa jurídica.
+const isCnpjNotice = computed(() => Boolean(props.project.notice?.is_cnpj));
+const registrationPhases = computed(() => props.project.registration_phases ?? []);
+const registrationPhasesOpen = ref(false);
 </script>
 <template>
     <split-screen-tab value="opening">
@@ -335,6 +359,27 @@ const activeEditIndex = ref('all');
                     <p class="text-sm text-gray-600">Utilize os filtros abaixo para navegar entre os dados</p>
                 </div>
                 <section-chips v-model="activeViewIndex" :sections="viewSections" show-all-option />
+                <div
+                    v-if="isCnpjNotice"
+                    class="rounded-[10px] bg-[#F4F5F7] px-4 py-2 text-base text-[#1A1A1A]"
+                    data-cy="opening-person-type-notice"
+                >
+                    Esse projeto é de <strong>pessoa jurídica.</strong> Para verificar os dados,
+                    <button
+                        type="button"
+                        class="font-bold text-[#004F93] underline disabled:cursor-not-allowed disabled:opacity-50"
+                        :disabled="!registrationPhases.length"
+                        data-cy="opening-person-type-registration-link"
+                        @click="registrationPhasesOpen = true"
+                    >
+                        confira a ficha de inscrição
+                    </button>
+                    <registration-phases-modal
+                        v-model="registrationPhasesOpen"
+                        :phases="registrationPhases"
+                        :total-phases="project.total_phases"
+                    />
+                </div>
                 <div class="mt-4 space-y-8">
                     <template v-for="(section, index) in viewSections" :key="'view-' + section.title">
                         <section-content
@@ -510,6 +555,35 @@ const activeEditIndex = ref('all');
                                             label="Insira aqui o número da conta"
                                             :error="errors.account"
                                         />
+                                    </form-field>
+                                </div>
+                            </template>
+                            <template v-else-if="section.key === 'expense_nature'">
+                                <div class="grid grid-cols-2 gap-4">
+                                    <form-field
+                                        label="Natureza da despesa"
+                                        class="col-span-2"
+                                        required
+                                        :error="form.errors['opening.expense_nature'] || errors.expenseNature"
+                                    >
+                                        <select-field
+                                            v-model="form.opening.expense_nature"
+                                            data-cy="expense-nature-select"
+                                            item-title="label"
+                                            item-value="value"
+                                            :items="props.expenseNature"
+                                            label="Selecione a natureza da despesa"
+                                            :error="form.errors['opening.expense_nature'] || errors.expenseNature"
+                                        />
+                                        <p
+                                            v-if="!hasExpenseNatureOptions"
+                                            data-cy="expense-nature-missing-spreadsheet"
+                                            class="text-orange-600 whitespace-normal text-xs mt-1"
+                                        >
+                                            A planilha de dotação orçamentária ainda não foi importada para este edital.
+                                            As naturezas da despesa ficam disponíveis após o upload pelo setor
+                                            orçamentário.
+                                        </p>
                                     </form-field>
                                 </div>
                             </template>

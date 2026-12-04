@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import OpeningTab from './Tabs/OpeningTab.vue';
 import LegalAnalysisTab from './Tabs/LegalAnalysisTab.vue';
 import FormalizationTab from './Tabs/FormalizationTab.vue';
@@ -16,9 +16,11 @@ const props = defineProps({
     deliberation: { type: Array, default: () => [] },
     cgeAtendeStatus: { type: Array, default: () => [] },
     accountType: { type: Array, default: () => [] },
+    expenseNature: { type: Array, default: () => [] },
     banks: { type: Array, default: () => [] },
     requiredOpeningDocuments: { type: Array, default: () => [] },
     currentStage: { type: Object, default: null },
+    stageAlternativeLabels: { type: Object, default: () => ({}) },
     canReturn: { type: Boolean, default: false },
     canAdvance: { type: Boolean, default: false },
     initialTab: { type: String, default: 'opening' },
@@ -33,14 +35,14 @@ watch(
     }
 );
 
-const tabs = [
+const tabs = computed(() => [
     { value: 'opening', label: 'Abertura' },
     { value: 'legal-analysis', label: 'Análise jurídica' },
     { value: 'formalization', label: 'Formalização de processos' },
-    { value: 'budget', label: 'Parcela' },
+    { value: 'budget', label: 'Orçamento', alternativeLabel: props.stageAlternativeLabels.orcamento },
     { value: 'payment', label: 'Pagamentos' },
     { value: 'monitoring', label: 'Monitoramento' },
-];
+]);
 </script>
 
 <template>
@@ -55,7 +57,7 @@ const tabs = [
                     :class="{ '!bg-white': tab === item.value, '!bg-[#f5f5f5]': tab !== item.value }"
                     :data-cy="`${item.value}-tab`"
                 >
-                    {{ item.label }}
+                    {{ item.alternativeLabel ?? item.label }}
                 </v-tab>
             </v-tabs>
 
@@ -66,6 +68,7 @@ const tabs = [
                     :agent-status="agentStatus"
                     :report-status="reportStatus"
                     :account-type="accountType"
+                    :expense-nature="expenseNature"
                     :banks="banks"
                     :required-documents="requiredOpeningDocuments"
                     :current-stage="currentStage"
