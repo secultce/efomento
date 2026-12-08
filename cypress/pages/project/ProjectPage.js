@@ -1,5 +1,5 @@
-import { elements as el, TIMEOUTS } from './elements';
-import { elements as noticeEl } from '../notice/elements';
+import { elements as el, TIMEOUTS } from './elements.js';
+import { elements as noticeEl } from '../notice/elements.js';
 import Notice from '../notice/NoticePage.js';
 
 class Project {
