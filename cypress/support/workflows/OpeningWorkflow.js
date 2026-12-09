@@ -34,8 +34,8 @@ class OpeningWorkflow {
         OpeningTab.validatePage();
     }
 
-    tramitWithMissingDocuments({ role, notice, project, missingDocuments, presentDocuments = [] }) {
-        this.accessOpeningTab({ role, notice, project });
+    tramitWithMissingDocuments({ notice, project, missingDocuments, presentDocuments = [] }) {
+        this.accessOpeningTab({ notice, project });
 
         ProcessTramit.clickTramitButton();
         ProcessTramit.confirmTramit();
