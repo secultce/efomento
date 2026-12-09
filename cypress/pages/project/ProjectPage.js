@@ -486,6 +486,33 @@ class Project {
             });
     }
 
+    uploadBudgetAllocation(filePath) {
+        cy.get(el.uploadBudgetAllocationButton).should('be.visible').click();
+        cy.get(el.uploadBudgetAllocationInput).selectFile(filePath, { force: true });
+    }
+
+    validateBudgetAllocationPreview({ code, region }) {
+        cy.get(el.budgetAllocationImportDialog, { timeout: TIMEOUTS.LONG })
+            .should('be.visible')
+            .within(() => {
+                cy.contains('Informações da vinculação orçamentária').should('be.visible');
+                cy.contains('td', code).closest('tr').contains('td', region).scrollIntoView();
+                cy.contains('td', code).closest('tr').contains('td', region).should('be.visible');
+            });
+    }
+
+    confirmBudgetAllocationImport() {
+        cy.intercept('POST', '**/vinculacoes-orcamentarias/import').as('importBudgetAllocation');
+        cy.get(el.budgetAllocationImportDialog).contains('button', 'Confirmar importação').click();
+    }
+
+    validateBudgetAllocationImported() {
+        cy.wait('@importBudgetAllocation').its('response.statusCode').should('eq', 200);
+        cy.get('.v-snackbar__content[role=status]', { timeout: TIMEOUTS.LONG })
+            .should('be.visible')
+            .and('contain.text', 'Importação concluída');
+    }
+
     normalizeNup(value) {
         return String(value).replace(/\D/g, '');
     }

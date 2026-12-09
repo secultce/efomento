@@ -1,5 +1,5 @@
 import '../commands.js';
-import { DOCUMENTS } from '../constants/documents.js';
+import { DOCUMENTS, OPENING_EXECUTION_TERM } from '../constants/documents.js';
 import OpeningTab from '../../pages/project/openingTab/OpeningTab.js';
 import ProcessTramit from '../../pages/project/processTramit/ProcessTramit.js';
 import ProjectWorkflow from './ProjectWorkflow.js';
@@ -20,13 +20,7 @@ class OpeningWorkflow {
             notice,
             project,
             phase,
-            documentType: {
-                ...DOCUMENTS.executionTerm,
-                selectors: {
-                    create: '[data-cy="create-tc-button"]',
-                    edit: '[data-cy="edit-tc-button"]',
-                },
-            },
+            documentType: OPENING_EXECUTION_TERM,
         });
     }
 
