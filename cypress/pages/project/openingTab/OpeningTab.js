@@ -18,7 +18,7 @@ class OpeningTab {
 
         this.selectDropdownOption(el.bankSelect, bank);
 
-        this.selectDropdownOption(el.typeAccount, typeAccount);
+        this.selectDropdownOption(el.accountTypeSelect, typeAccount);
 
         cy.get(el.openingBranch).type(branch);
         cy.get(el.accountNumber).type(accountNumber);

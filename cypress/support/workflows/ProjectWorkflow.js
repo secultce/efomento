@@ -18,13 +18,6 @@ class ProjectWorkflow {
         this.accessProjectDetails({ notice, project });
     }
 
-    validateBudgetAllocationUploaded({ project }) {
-        Project.findProjectByProjectNup(project.nup ?? project.projectNup);
-        Project.goToProjectDetailsPage(project.nup ?? project.projectNup);
-
-        Project.validateBudgetAllocationUploaded();
-    }
-
     filterByPhase(phase) {
         Project.clickFilterPhase(phase);
     }
