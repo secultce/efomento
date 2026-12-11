@@ -262,12 +262,17 @@ class SpreadsheetImportService
 
     private function mapAgentStatus(string $value): AgentStatus
     {
-        return match ($value) {
-            'Habilitado', 'Ativo' => AgentStatus::ATIVO,
-            'Suplente' => AgentStatus::SUPLENTE,
-            'Em análise' => AgentStatus::EM_ANALISE,
-            'Desclassificado' => AgentStatus::DESCLASSIFICADO,
-            'Desistente' => AgentStatus::DESISTENTE,
+        $clean = preg_replace('/\s+/', ' ', mb_strtoupper(Str::ascii(trim($value))));
+
+        if (str_contains($clean, 'SUPLENTE')) {
+            return AgentStatus::SUPLENTE;
+        }
+
+        return match ($clean) {
+            'HABILITADO', 'ATIVO' => AgentStatus::ATIVO,
+            'EM ANALISE' => AgentStatus::EM_ANALISE,
+            'DESCLASSIFICADO' => AgentStatus::DESCLASSIFICADO,
+            'DESISTENTE' => AgentStatus::DESISTENTE,
             default => AgentStatus::EM_ANALISE,
         };
     }

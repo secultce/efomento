@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AgentStatus;
 use App\Jobs\ImportGoogleSheetsJob;
 use App\Jobs\LoadSpreadsheetProjectFilesJob;
 use App\Jobs\SyncProjectPhasesProjectJob;
 use App\Models\Notice;
+use App\Models\Opening;
 use App\Models\Project;
 use App\Models\User;
 use App\Notifications\AppNotification;
@@ -152,6 +154,39 @@ class SpreadsheetSyncTest extends TestCase
         } else {
             Queue::assertNotPushed(LoadSpreadsheetProjectFilesJob::class);
         }
+    }
+
+    #[DataProvider('agentStatusValues')]
+    public function test_row_maps_agent_status_from_sheet(string $sheetValue, AgentStatus $expected): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $notice = Notice::factory()->create();
+
+        $project = app(SpreadsheetImportService::class)->processRow([
+            'LINK FICHA DE INSCRIÇÃO' => 'https://mapacultural.secult.ce.gov.br/inscricao/123456',
+            'CPF / CNPJ DO PROPONENTE' => '52998224725',
+            'NOME COMPLETO / RAZÃO SOCIAL DO PROPONENTE' => 'Agente de teste',
+            'N° DO PROCESSO (NUP)' => '12345678901234567',
+            'STATUS' => $sheetValue,
+        ], false, $user->id, $notice->id);
+
+        $this->assertSame($expected, Opening::where('project_id', $project->id)->first()->agent_status);
+    }
+
+    public static function agentStatusValues(): array
+    {
+        return [
+            'suplente' => ['Suplente', AgentStatus::SUPLENTE],
+            'suplente maiúsculo' => ['SUPLENTE', AgentStatus::SUPLENTE],
+            'suplente minúsculo com espaços' => ['  suplente ', AgentStatus::SUPLENTE],
+            'ativo (suplente)' => ['Ativo (suplente)', AgentStatus::SUPLENTE],
+            'habilitado - suplente' => ['Habilitado - Suplente', AgentStatus::SUPLENTE],
+            'habilitado' => ['Habilitado', AgentStatus::ATIVO],
+            'em análise' => ['Em análise', AgentStatus::EM_ANALISE],
+            'desistente' => ['DESISTENTE', AgentStatus::DESISTENTE],
+            'vazio' => ['', AgentStatus::EM_ANALISE],
+        ];
     }
 
     public static function withFilesFlags(): array
