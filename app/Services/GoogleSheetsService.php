@@ -173,7 +173,7 @@ class GoogleSheetsService
         $count = 0;
         $failedCount = 0;
         foreach ($rows as $row) {
-            if (($row['STATUS'] ?? null) === 'Desclassificado' || ($row['STATUS'] ?? null) === 'Desistente') {
+            if (in_array(Import::text($row['STATUS'] ?? ''), ['DESCLASSIFICADO', 'DESISTENTE'], true)) {
                 continue;
             }
 
@@ -637,7 +637,7 @@ class GoogleSheetsService
         foreach ($rows as $row) {
             $record = $defaults;
             foreach ($columnMap as $sheetColumn => $modelField) {
-                $rowKey = $lookup[$sheetColumn] ?? null;
+                $rowKey = $lookup[$sheetColumn] ?? $lookup[Import::sheetColumn($sheetColumn)] ?? null;
                 $record[$modelField] = $rowKey !== null ? ($row[$rowKey] ?? null) : null;
             }
             $records[] = $record;
@@ -689,7 +689,7 @@ class GoogleSheetsService
             $id = (string) ($col['id'] ?? '');
 
             if ($label !== '') {
-                $lookup[$label] = $rowKey;
+                $lookup[Import::sheetColumn($label)] = $rowKey;
             }
             if ($id !== '') {
                 $lookup[$id] = $rowKey;
@@ -744,7 +744,9 @@ class GoogleSheetsService
     private function extractColumns(array $table): array
     {
         return array_map(
-            static fn (array $col): string => (string) (($col['label'] ?? '') !== '' ? $col['label'] : ($col['id'] ?? '')),
+            static fn (array $col): string => ($label = Import::sheetColumn($col['label'] ?? '')) !== ''
+                ? $label
+                : (string) ($col['id'] ?? ''),
             $table['cols'] ?? [],
         );
     }

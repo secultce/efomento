@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AgentStatus;
+use App\Imports\ProjectImport;
 use App\Jobs\ImportGoogleSheetsJob;
 use App\Jobs\LoadSpreadsheetProjectFilesJob;
 use App\Jobs\SyncProjectPhasesProjectJob;
@@ -18,6 +19,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -261,5 +265,58 @@ class SpreadsheetSyncTest extends TestCase
         ])->assertSessionHasErrors('fallback_notice_id');
 
         Queue::assertNothingPushed();
+    }
+
+    public function test_google_sheets_import_normalizes_column_headers(): void
+    {
+        Queue::fake();
+        Http::preventStrayRequests();
+        $user = User::factory()->create();
+        $notice = Notice::factory()->create(['external_id' => '987654']);
+        $row = [
+            ' link ficha de inscrição ' => 'https://mapacultural.secult.ce.gov.br/inscricao/123456',
+            'CPF / CNPJ do proponente' => '52998224725',
+            'Nome completo / razão social do proponente' => 'Agente de teste',
+            'Nº da inscrição no mapa da cultura' => $notice->external_id,
+            'N° do processo (NUP)' => '12345678901234567',
+            "Status\u{00A0}" => 'suplente',
+            'Possui deficiencia  (pessoa física)' => 'FISICA',
+        ];
+
+        Http::fake(['docs.google.com/*' => Http::response(['table' => [
+            'cols' => array_map(fn ($label) => ['label' => $label], array_keys($row)),
+            'rows' => [['c' => array_map(fn ($value) => ['v' => $value], array_values($row))]],
+        ]])]);
+
+        $count = app(GoogleSheetsService::class)->importSheet('sheet-id', 'Abertura', false, $user->id);
+
+        $this->assertSame(1, $count);
+        $project = Project::where('registration_id', '123456')->firstOrFail();
+        $this->assertSame($notice->id, $project->notice_id);
+        $this->assertSame(AgentStatus::SUPLENTE, Opening::where('project_id', $project->id)->first()->agent_status);
+    }
+
+    public function test_excel_import_reads_rows_by_normalized_header(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $notice = Notice::factory()->create(['external_id' => '987654']);
+
+        $spreadsheet = new Spreadsheet;
+        $spreadsheet->getActiveSheet()->fromArray([
+            ['Link ficha de inscrição', 'CPF / CNPJ DO PROPONENTE', 'NOME COMPLETO / RAZÃO SOCIAL DO PROPONENTE', 'Nº DA INSCRIÇÃO NO MAPA DA CULTURA', 'N° DO PROCESSO (NUP)', 'Status '],
+            ['https://mapacultural.secult.ce.gov.br/inscricao/123456', '52998224725', 'Agente de teste', $notice->external_id, '12345678901234567', 'SUPLENTE'],
+        ]);
+        $path = tempnam(sys_get_temp_dir(), 'import').'.xlsx';
+        (new Xlsx($spreadsheet))->save($path);
+
+        try {
+            Excel::import(new ProjectImport(app(SpreadsheetImportService::class), $user->id), $path);
+        } finally {
+            @unlink($path);
+        }
+
+        $project = Project::where('registration_id', '123456')->firstOrFail();
+        $this->assertSame(AgentStatus::SUPLENTE, Opening::where('project_id', $project->id)->first()->agent_status);
     }
 }

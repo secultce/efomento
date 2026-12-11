@@ -262,7 +262,7 @@ class SpreadsheetImportService
 
     private function mapAgentStatus(string $value): AgentStatus
     {
-        $clean = preg_replace('/\s+/', ' ', mb_strtoupper(Str::ascii(trim($value))));
+        $clean = Import::text($value);
 
         if (str_contains($clean, 'SUPLENTE')) {
             return AgentStatus::SUPLENTE;
@@ -286,12 +286,12 @@ class SpreadsheetImportService
 
     private function mapDisability(string $value): DisabilityType
     {
-        return match ($value) {
-            'Auditiva' => DisabilityType::AUDITIVA,
-            'Física' => DisabilityType::FISICA_MOTORA,
-            'Intelectual' => DisabilityType::INTELECTUAL,
-            'Múltipla' => DisabilityType::MULTIPLA,
-            'Visual' => DisabilityType::VISUAL,
+        return match (Import::text($value)) {
+            'AUDITIVA' => DisabilityType::AUDITIVA,
+            'FISICA' => DisabilityType::FISICA_MOTORA,
+            'INTELECTUAL' => DisabilityType::INTELECTUAL,
+            'MULTIPLA' => DisabilityType::MULTIPLA,
+            'VISUAL' => DisabilityType::VISUAL,
             default => DisabilityType::NAO,
         };
     }
