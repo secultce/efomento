@@ -187,6 +187,8 @@ class SpreadsheetSyncTest extends TestCase
             'suplente maiúsculo' => ['SUPLENTE', AgentStatus::SUPLENTE],
             'suplente minúsculo com espaços' => ['  suplente ', AgentStatus::SUPLENTE],
             'ativo (suplente)' => ['Ativo (suplente)', AgentStatus::SUPLENTE],
+            'ativo (suplente) minúsculo' => ['ativo (suplente)', AgentStatus::SUPLENTE],
+            'ativo (suplente) maiúsculo' => ['ATIVO (SUPLENTE)', AgentStatus::SUPLENTE],
             'habilitado - suplente' => ['Habilitado - Suplente', AgentStatus::SUPLENTE],
             'habilitado' => ['Habilitado', AgentStatus::ATIVO],
             'em análise' => ['Em análise', AgentStatus::EM_ANALISE],
@@ -276,7 +278,7 @@ class SpreadsheetSyncTest extends TestCase
         $this->assertSame(AgentStatus::SUPLENTE, $opening->agent_status);
     }
 
-    public function test_formalization_sync_skips_disqualified_and_withdrawn_rows_ignoring_case(): void
+    public function test_formalization_sync_includes_disqualified_and_withdrawn_rows(): void
     {
         Http::preventStrayRequests();
         $user = User::factory()->create();
@@ -296,10 +298,10 @@ class SpreadsheetSyncTest extends TestCase
 
         $count = app(GoogleSheetsService::class)->syncFormalization('sheet-id', 'Formalização', $user->id);
 
-        $this->assertSame(1, $count);
+        $this->assertSame(3, $count);
         $this->assertDatabaseHas('formalizations', ['project_id' => $active->id]);
-        $this->assertDatabaseMissing('formalizations', ['project_id' => $disqualified->id]);
-        $this->assertDatabaseMissing('formalizations', ['project_id' => $withdrawn->id]);
+        $this->assertDatabaseHas('formalizations', ['project_id' => $disqualified->id]);
+        $this->assertDatabaseHas('formalizations', ['project_id' => $withdrawn->id]);
     }
 
     public static function withFilesFlags(): array

@@ -173,10 +173,6 @@ class GoogleSheetsService
         $count = 0;
         $failedCount = 0;
         foreach ($rows as $row) {
-            if (in_array(Import::text($row['STATUS'] ?? ''), ['DESCLASSIFICADO', 'DESISTENTE'], true)) {
-                continue;
-            }
-
             $project = $projects->get($row[$projectLookupColumn] ?? null);
 
             if (! $project) {

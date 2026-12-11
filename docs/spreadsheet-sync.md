@@ -59,7 +59,8 @@ Planilha → fetchSheet() → rows[] por label
 - `created_by` → `--user-id` do comando / `Auth::id()` via HTTP
 
 ### Regras de negócio
-- Formalização: linhas com `STATUS = 'Desclassificado'` ou `STATUS = 'Desistente'` são ignoradas
+- Formalização: todas as linhas são sincronizadas, inclusive as de agentes desclassificados ou desistentes
+- Abertura: o `STATUS` é comparado sem diferenciar maiúsculas, acentos e espaços; qualquer valor que contenha "suplente" (ex.: `Ativo (suplente)`) é importado como suplente
 - Abertura: aceita CPF (11 dígitos) e CNPJ (14 dígitos) no campo `CPF / CNPJ DO PROPONENTE`
 
 ### Campos cross-tab (não vêm da aba Abertura)
