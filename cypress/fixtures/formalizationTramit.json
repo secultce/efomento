@@ -1,0 +1,24 @@
+{
+    "withRequiredDocuments": {
+        "registrationId": "CYPRESS-PROJECT-FORMALIZATION-TRAMIT",
+        "number": "CYPRESS-007",
+        "title": "Projeto Cypress - Tramitação da Formalização",
+        "nup": "27001801234567890",
+        "termNumber": "900001/2023"
+    },
+    "withoutLegalOpinion": {
+        "registrationId": "CYPRESS-PROJECT-FORMALIZATION-WITHOUT-PJ",
+        "number": "CYPRESS-008",
+        "title": "Projeto Cypress - Formalização sem Parecer Jurídico",
+        "nup": "27001801234567891",
+        "termNumber": "900002/2023",
+        "missingDocument": "pj",
+        "fields": {
+            "signed_by_office_at": "2023-03-10",
+            "sacc_number": "123456",
+            "official_gazette_published_at": "2023-03-10",
+            "validity_start_at": "2023-03-10",
+            "validity_end_at": "2023-03-10"
+        }
+    }
+}
