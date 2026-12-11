@@ -21,6 +21,21 @@ class Import
             ->toString();
     }
 
+    public static function sheetColumn(mixed $value): string
+    {
+        return mb_strtoupper(self::collapseSpaces((string) $value));
+    }
+
+    public static function text(mixed $value): string
+    {
+        return mb_strtoupper(Str::ascii(self::collapseSpaces((string) $value)));
+    }
+
+    private static function collapseSpaces(string $value): string
+    {
+        return trim(preg_replace('/[\s\x{00A0}]+/u', ' ', $value) ?? $value);
+    }
+
     public static function buildAliases(array $mapping): array
     {
         return collect($mapping)
