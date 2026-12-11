@@ -637,7 +637,7 @@ class GoogleSheetsService
         foreach ($rows as $row) {
             $record = $defaults;
             foreach ($columnMap as $sheetColumn => $modelField) {
-                $rowKey = $lookup[$sheetColumn] ?? $lookup[Import::sheetColumn($sheetColumn)] ?? null;
+                $rowKey = $lookup[$sheetColumn] ?? null;
                 $record[$modelField] = $rowKey !== null ? ($row[$rowKey] ?? null) : null;
             }
             $records[] = $record;
@@ -689,7 +689,7 @@ class GoogleSheetsService
             $id = (string) ($col['id'] ?? '');
 
             if ($label !== '') {
-                $lookup[Import::sheetColumn($label)] = $rowKey;
+                $lookup[$label] = $rowKey;
             }
             if ($id !== '') {
                 $lookup[$id] = $rowKey;

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\AgentStatus;
+use App\Enums\DisabilityType;
+use App\Enums\ProfileSnapshotSource;
 use App\Imports\ProjectImport;
 use App\Jobs\ImportGoogleSheetsJob;
 use App\Jobs\LoadSpreadsheetProjectFilesJob;
@@ -189,8 +191,70 @@ class SpreadsheetSyncTest extends TestCase
             'habilitado' => ['Habilitado', AgentStatus::ATIVO],
             'em análise' => ['Em análise', AgentStatus::EM_ANALISE],
             'desistente' => ['DESISTENTE', AgentStatus::DESISTENTE],
+            'desclassificado' => ['desclassificado ', AgentStatus::DESCLASSIFICADO],
             'vazio' => ['', AgentStatus::EM_ANALISE],
         ];
+    }
+
+    #[DataProvider('disabilityValues')]
+    public function test_row_maps_disability_from_sheet(string $sheetValue, DisabilityType $expected): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $notice = Notice::factory()->create();
+
+        $project = app(SpreadsheetImportService::class)->processRow([
+            'LINK FICHA DE INSCRIÇÃO' => 'https://mapacultural.secult.ce.gov.br/inscricao/123456',
+            'CPF / CNPJ DO PROPONENTE' => '52998224725',
+            'NOME COMPLETO / RAZÃO SOCIAL DO PROPONENTE' => 'Agente de teste',
+            'N° DO PROCESSO (NUP)' => '12345678901234567',
+            'POSSUI DEFICIENCIA (PESSOA FÍSICA)' => $sheetValue,
+        ], false, $user->id, $notice->id);
+
+        $this->assertSame(
+            $expected->value,
+            $project->profileSnapshots()
+                ->where('source', ProfileSnapshotSource::PROJECT_REGISTRATION->value)
+                ->value('has_disability'),
+        );
+    }
+
+    public static function disabilityValues(): array
+    {
+        return [
+            'auditiva' => [' auditiva', DisabilityType::AUDITIVA],
+            'física' => ['FÍSICA', DisabilityType::FISICA_MOTORA],
+            'intelectual' => ['Intelectual', DisabilityType::INTELECTUAL],
+            'múltipla' => ['multipla', DisabilityType::MULTIPLA],
+            'visual' => ['Visual ', DisabilityType::VISUAL],
+            'não' => ['Não', DisabilityType::NAO],
+        ];
+    }
+
+    public function test_formalization_sync_skips_disqualified_and_withdrawn_rows_ignoring_case(): void
+    {
+        Http::preventStrayRequests();
+        $user = User::factory()->create();
+        $disqualified = Project::factory()->create(['number' => 'on-1']);
+        $withdrawn = Project::factory()->create(['number' => 'on-2']);
+        $active = Project::factory()->create(['number' => 'on-3']);
+        $rows = [
+            ['CÓDIGO INSCRIÇÃO MAPAS' => 'on-1', 'STATUS' => 'desclassificado'],
+            ['CÓDIGO INSCRIÇÃO MAPAS' => 'on-2', 'STATUS' => ' DESISTENTE '],
+            ['CÓDIGO INSCRIÇÃO MAPAS' => 'on-3', 'STATUS' => 'Ativo'],
+        ];
+
+        Http::fake(['docs.google.com/*' => Http::response(['table' => [
+            'cols' => [['label' => 'CÓDIGO INSCRIÇÃO MAPAS'], ['label' => 'Status']],
+            'rows' => array_map(fn ($row) => ['c' => array_map(fn ($value) => ['v' => $value], array_values($row))], $rows),
+        ]])]);
+
+        $count = app(GoogleSheetsService::class)->syncFormalization('sheet-id', 'Formalização', $user->id);
+
+        $this->assertSame(1, $count);
+        $this->assertDatabaseHas('formalizations', ['project_id' => $active->id]);
+        $this->assertDatabaseMissing('formalizations', ['project_id' => $disqualified->id]);
+        $this->assertDatabaseMissing('formalizations', ['project_id' => $withdrawn->id]);
     }
 
     public static function withFilesFlags(): array
@@ -304,8 +368,8 @@ class SpreadsheetSyncTest extends TestCase
 
         $spreadsheet = new Spreadsheet;
         $spreadsheet->getActiveSheet()->fromArray([
-            ['Link ficha de inscrição', 'CPF / CNPJ DO PROPONENTE', 'NOME COMPLETO / RAZÃO SOCIAL DO PROPONENTE', 'Nº DA INSCRIÇÃO NO MAPA DA CULTURA', 'N° DO PROCESSO (NUP)', 'Status '],
-            ['https://mapacultural.secult.ce.gov.br/inscricao/123456', '52998224725', 'Agente de teste', $notice->external_id, '12345678901234567', 'SUPLENTE'],
+            ['Link ficha de inscrição', 'CPF / CNPJ DO PROPONENTE', 'NOME COMPLETO / RAZÃO SOCIAL DO PROPONENTE', 'Nº DA INSCRIÇÃO NO MAPA DA CULTURA', 'N° DO PROCESSO (NUP)', 'Status ', '', 'STATUS'],
+            ['https://mapacultural.secult.ce.gov.br/inscricao/123456', '52998224725', 'Agente de teste', $notice->external_id, '12345678901234567', 'SUPLENTE', 'sem cabeçalho', 'Ativo'],
         ]);
         $path = tempnam(sys_get_temp_dir(), 'import').'.xlsx';
         (new Xlsx($spreadsheet))->save($path);
