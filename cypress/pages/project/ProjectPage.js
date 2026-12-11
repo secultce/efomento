@@ -1,5 +1,5 @@
-import { elements as el, TIMEOUTS } from './elements';
-import { elements as noticeEl } from '../notice/elements';
+import { elements as el, TIMEOUTS } from './elements.js';
+import { elements as noticeEl } from '../notice/elements.js';
 import Notice from '../notice/NoticePage.js';
 
 class Project {
@@ -484,6 +484,33 @@ class Project {
 
                 expect(returnedNups, 'NUP do projeto capturado antes da busca').to.include(expectedNup);
             });
+    }
+
+    uploadBudgetAllocation(filePath) {
+        cy.get(el.uploadBudgetAllocationButton).should('be.visible').click();
+        cy.get(el.uploadBudgetAllocationInput).selectFile(filePath, { force: true });
+    }
+
+    validateBudgetAllocationPreview({ code, region }) {
+        cy.get(el.budgetAllocationImportDialog, { timeout: TIMEOUTS.LONG })
+            .should('be.visible')
+            .within(() => {
+                cy.contains('Informações da vinculação orçamentária').should('be.visible');
+                cy.contains('td', code).closest('tr').contains('td', region).scrollIntoView();
+                cy.contains('td', code).closest('tr').contains('td', region).should('be.visible');
+            });
+    }
+
+    confirmBudgetAllocationImport() {
+        cy.intercept('POST', '**/vinculacoes-orcamentarias/import').as('importBudgetAllocation');
+        cy.get(el.budgetAllocationImportDialog).contains('button', 'Confirmar importação').click();
+    }
+
+    validateBudgetAllocationImported() {
+        cy.wait('@importBudgetAllocation').its('response.statusCode').should('eq', 200);
+        cy.get('.v-snackbar__content[role=status]', { timeout: TIMEOUTS.LONG })
+            .should('be.visible')
+            .and('contain.text', 'Importação concluída');
     }
 
     normalizeNup(value) {

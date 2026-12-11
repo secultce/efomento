@@ -317,6 +317,7 @@ function openNoticeHistory() {
         type="file"
         accept=".csv,text/csv"
         class="hidden"
+        data-cy="upload-budget-allocation-input"
         @change="handleBudgetAllocationUpload"
     />
 
@@ -356,6 +357,7 @@ function openNoticeHistory() {
                             class="w-full !shadow-none !font-bold !bg-[#ffcc05FF] !text-[#2d353fFF] rounded-lg px-4 py-2 text-xs"
                             :disabled="!noticeId || !canManageBudget"
                             :loading="importingBudgetAllocations"
+                            data-cy="upload-budget-allocation-button"
                             @click="openBudgetAllocationUpload"
                         >
                             Upload das informações orçamentária

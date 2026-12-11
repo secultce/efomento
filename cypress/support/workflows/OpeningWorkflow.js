@@ -1,65 +1,49 @@
 import '../commands.js';
-import Notice from '../../pages/notice/NoticePage.js';
-import Project from '../../pages/project/ProjectPage';
+import { DOCUMENTS, OPENING_EXECUTION_TERM } from '../constants/documents.js';
 import OpeningTab from '../../pages/project/openingTab/OpeningTab.js';
 import ProcessTramit from '../../pages/project/processTramit/ProcessTramit.js';
+import ProjectWorkflow from './ProjectWorkflow.js';
+import DocumentWorkflow from './DocumentWorkflow.js';
 
 class OpeningWorkflow {
-    createCI({ role, notice, project, phase, documentType }) {
-        cy.loginByRole(role);
-
-        Notice.visitPage();
-        Notice.searchNoticeByNup(notice.noticeNup);
-        Notice.goToNoticeDetailsPage(notice.noticeNup);
-
-        Project.clickFilterFormalizationPhase(phase);
-        Project.validateFilterFormalizationPhase(phase);
-
-        Project.findProjectByProjectNup(project.projectNup);
-        Project.selectProject(project.projectNup);
-
-        Project.clickCreateDocument(documentType);
-        Project.fillDocument(documentType.text);
-        cy.intercept('GET', '**/editais/*/projetos?phase=abertura&search=*').as('reloadProjects');
-
-        Project.saveDocument();
-        Project.verifySuccessMessageSaveDocument();
-
-        Project.selectProject(project.projectNup);
-
-        cy.wait('@reloadProjects');
-
-        Project.validateDocumentCreated(project.projectNup, documentType.chip);
-        Project.clickEditDocument(documentType);
-        Project.validateDocumentContent(documentType.text);
-        Project.clickCancelDocumentButton();
+    createCI({ notice, project, phase }) {
+        DocumentWorkflow.create({
+            notice,
+            project,
+            phase,
+            documentType: DOCUMENTS.ci,
+        });
     }
 
-    accessOpeningTab({ role, notice, project }) {
-        cy.loginByRole(role);
+    createCulturalExecutionTerm({ notice, project, phase }) {
+        DocumentWorkflow.create({
+            notice,
+            project,
+            phase,
+            documentType: OPENING_EXECUTION_TERM,
+        });
+    }
 
-        Notice.visitPage();
-        Notice.searchNoticeByNup(notice.noticeNup);
-        Notice.goToNoticeDetailsPage(notice.noticeNup);
-
-        Project.findProjectByProjectNup(project.nup);
-        Project.goToProjectDetailsPage(project.nup);
+    accessOpeningTab({ notice, project }) {
+        ProjectWorkflow.accessProjectDetails({
+            notice,
+            project,
+        });
 
         OpeningTab.goToOpeningTab();
         OpeningTab.validatePage();
     }
 
-    tramitWithMissingDocuments({ role, notice, project, missingDocuments, presentDocuments = [] }) {
-        this.accessOpeningTab({ role, notice, project });
+    tramitWithMissingDocuments({ notice, project, missingDocuments, presentDocuments = [] }) {
+        this.accessOpeningTab({ notice, project });
 
         ProcessTramit.clickTramitButton();
         ProcessTramit.confirmTramit();
         ProcessTramit.displayMissingDocumentsError(missingDocuments, presentDocuments);
     }
 
-    tramitWithRequiredDocuments({ role, notice, project }) {
-        this.accessOpeningTab({ role, notice, project });
-
+    tramitWithRequiredDocuments({ notice, project }) {
+        this.accessOpeningTab({ notice, project });
         ProcessTramit.tramit();
     }
 }

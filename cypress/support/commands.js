@@ -24,7 +24,7 @@
 // -- This will overwrite an existing command --
 // Cypress.Commands.overwrite('visit', (originalFn, url, options) => { ... })
 
-import LoginWorkflow from './workflows/LoginWorkflow';
+import LoginWorkflow from './workflows/LoginWorkflow.js';
 
 Cypress.Commands.add('setRoles', () => {
     cy.visit('/grupos');
