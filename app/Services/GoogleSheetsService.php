@@ -764,6 +764,10 @@ class GoogleSheetsService
             $mapped = [];
 
             foreach ($columns as $index => $column) {
+                if (array_key_exists($column, $mapped)) {
+                    continue;
+                }
+
                 $cell = $cells[$index] ?? null;
                 $mapped[$column] = isset($cell['v']) ? $this->parseGvizValue($cell['v']) : null;
             }

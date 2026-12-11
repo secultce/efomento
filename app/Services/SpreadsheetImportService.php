@@ -134,7 +134,9 @@ class SpreadsheetImportService
         return [
             'cpf_cnpj' => DocumentNumber::normalize($row['CPF / CNPJ DO PROPONENTE'] ?? null) ?: null,
             'gender' => trim((string) ($row['GÊNERO DA PESSOA FÍSICA'] ?? '')) ?: null,
-            'has_disability' => $this->mapDisability(trim((string) ($row['POSSUI DEFICIENCIA (PESSOA FÍSICA)'] ?? ''))),
+            'has_disability' => array_key_exists('POSSUI DEFICIENCIA (PESSOA FÍSICA)', $row)
+                ? $this->mapDisability(trim((string) $row['POSSUI DEFICIENCIA (PESSOA FÍSICA)']))
+                : null,
             'email' => trim((string) ($row['E-MAIL PRINCIPAL DO PROPONENTE'] ?? '')) ?: null,
             'secondary_email' => trim((string) ($row['E-MAIL SECUNDÁRIO DO PROPONENTE'] ?? '')) ?: null,
             'phone' => trim((string) ($row['TELEFONE PRINCIPAL DO PROPONENTE'] ?? '')) ?: null,
@@ -149,7 +151,6 @@ class SpreadsheetImportService
         $opening = Opening::firstOrNew(['project_id' => $projectId]);
 
         $attributes = [
-            'opening_nup' => trim((string) (Import::normalizeNup($row['N° DO PROCESSO (NUP)']) ?? '')),
             'opening_date' => $this->parseDate(trim((string) ($row['DATA ABERTURA DE PROCESSO'] ?? ''))),
             'agent_status' => $this->mapAgentStatus(trim((string) ($row['STATUS'] ?? ''))),
             'opened_by' => trim((string) ($row['RESPONSÁVEL POR ABRIR PROCESSO'] ?? '')),
@@ -162,6 +163,10 @@ class SpreadsheetImportService
             'user_id' => $userId,
             'supervisor_id' => $supervisor?->id,
         ];
+
+        if (array_key_exists('N° DO PROCESSO (NUP)', $row)) {
+            $attributes['opening_nup'] = trim((string) (Import::normalizeNup($row['N° DO PROCESSO (NUP)']) ?? ''));
+        }
 
         if (! $opening->exists) {
             $attributes['is_draft'] = true;

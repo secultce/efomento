@@ -228,7 +228,52 @@ class SpreadsheetSyncTest extends TestCase
             'múltipla' => ['multipla', DisabilityType::MULTIPLA],
             'visual' => ['Visual ', DisabilityType::VISUAL],
             'não' => ['Não', DisabilityType::NAO],
+            'em branco' => ['', DisabilityType::NAO],
         ];
+    }
+
+    public function test_row_without_disability_column_records_unknown_disability(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $notice = Notice::factory()->create();
+
+        $project = app(SpreadsheetImportService::class)->processRow([
+            'LINK FICHA DE INSCRIÇÃO' => 'https://mapacultural.secult.ce.gov.br/inscricao/123456',
+            'CPF / CNPJ DO PROPONENTE' => '52998224725',
+            'NOME COMPLETO / RAZÃO SOCIAL DO PROPONENTE' => 'Agente de teste',
+        ], false, $user->id, $notice->id);
+
+        $snapshot = $project->profileSnapshots()
+            ->where('source', ProfileSnapshotSource::PROJECT_REGISTRATION->value)
+            ->first();
+
+        $this->assertNotNull($snapshot);
+        $this->assertNull($snapshot->has_disability);
+    }
+
+    public function test_row_without_nup_column_keeps_existing_opening_nup(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $notice = Notice::factory()->create();
+        $row = [
+            'LINK FICHA DE INSCRIÇÃO' => 'https://mapacultural.secult.ce.gov.br/inscricao/123456',
+            'CPF / CNPJ DO PROPONENTE' => '52998224725',
+            'NOME COMPLETO / RAZÃO SOCIAL DO PROPONENTE' => 'Agente de teste',
+        ];
+
+        $project = app(SpreadsheetImportService::class)->processRow(
+            [...$row, 'N° DO PROCESSO (NUP)' => '12345678901234567'],
+            false,
+            $user->id,
+            $notice->id,
+        );
+        app(SpreadsheetImportService::class)->processRow([...$row, 'STATUS' => 'Suplente'], false, $user->id, $notice->id);
+
+        $opening = Opening::where('project_id', $project->id)->first();
+        $this->assertSame('12345678901234567', $opening->opening_nup);
+        $this->assertSame(AgentStatus::SUPLENTE, $opening->agent_status);
     }
 
     public function test_formalization_sync_skips_disqualified_and_withdrawn_rows_ignoring_case(): void
@@ -344,6 +389,7 @@ class SpreadsheetSyncTest extends TestCase
             'Nº da inscrição no mapa da cultura' => $notice->external_id,
             'N° do processo (NUP)' => '12345678901234567',
             "Status\u{00A0}" => 'suplente',
+            'STATUS ' => 'Ativo',
             'Possui deficiencia  (pessoa física)' => 'FISICA',
         ];
 
