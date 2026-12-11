@@ -67,7 +67,7 @@ class MapasClient
         return collect($this->get('/api/opportunity/findRegistrations', [
             '@select' => 'id,createTimestamp,sentTimestamp',
             '@opportunity' => $noticeId,
-            'status' => 'EQ(10)',
+            'status' => 'IN(10,8)',
         ]));
     }
 
