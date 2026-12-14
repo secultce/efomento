@@ -48,7 +48,7 @@ describe('Legal Analysis', () => {
             LegalAnalysisTab.observeDocumentEvaluationSaves();
         });
 
-        it('CT-AJ-004 should evaluate a document as valid', function () {
+        it('should evaluate a document as valid', function () {
             // Arrange
             const notice = this.notice.notice;
             const project = this.project.legal_analisys;
@@ -64,7 +64,7 @@ describe('Legal Analysis', () => {
             LegalAnalysisTab.verifyDocumentStatus(FIRST_DOCUMENT, VALID);
         });
 
-        it('CT-AJ-005 should evaluate a document as invalid', function () {
+        it('should evaluate a document as invalid', function () {
             // Arrange
             const notice = this.notice.notice;
             const project = this.project.legal_analisys;
@@ -80,7 +80,7 @@ describe('Legal Analysis', () => {
             LegalAnalysisTab.verifyDocumentStatus(FIRST_DOCUMENT, NEEDS_ADJUSTMENT);
         });
 
-        it('CT-AJ-006 should update a previously evaluated document status', function () {
+        it('should update a previously evaluated document status', function () {
             // Arrange
             const notice = this.notice.notice;
             const project = this.project.legal_analisys;
@@ -98,7 +98,7 @@ describe('Legal Analysis', () => {
             LegalAnalysisTab.verifyDocumentStatus(FIRST_DOCUMENT, NEEDS_ADJUSTMENT);
         });
 
-        it('CT-AJ-007 should persist document evaluations after reloading the page', function () {
+        it('should persist document evaluations after reloading the page', function () {
             // Arrange
             const notice = this.notice.notice;
             const project = this.project.legal_analisys;
@@ -124,7 +124,7 @@ describe('Legal Analysis', () => {
             cy.loginByRole('fomentation');
         });
 
-        it('CT-AJ-014 should prevent unauthorized users from evaluating documents', function () {
+        it('should prevent unauthorized users from evaluating documents', function () {
             // Arrange
             const notice = this.notice.notice;
             const project = this.project.legal_analisys;
@@ -164,7 +164,7 @@ describe('Legal Analysis', () => {
             });
         });
 
-        it('CT-AJ-022 should prevent forwarding when at least one document requires adjustment', function () {
+        it('should prevent forwarding when at least one document requires adjustment', function () {
             // Arrange
             const notice = this.notice.notice;
             const project = this.project.legal_analisys;
@@ -216,6 +216,11 @@ describe('Legal Analysis', () => {
 
             // Assert
             ReturnProcess.displayProcessReturnedSuccessMessage();
+            ProjectWorkflow.validateProjectPhase({
+                notice,
+                project,
+                phase: PHASES.OPENING,
+            });
         });
     });
 });

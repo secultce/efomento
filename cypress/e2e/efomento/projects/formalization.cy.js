@@ -152,6 +152,11 @@ describe('Formalization', () => {
 
             // Assert
             ReturnProcess.displayProcessReturnedSuccessMessage();
+            ProjectWorkflow.validateProjectPhase({
+                notice: this.notice.notice,
+                project: this.project.formalization,
+                phase: PHASES.LEGAL_ANALYSIS,
+            });
         });
     });
 });
