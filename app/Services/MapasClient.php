@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\MapasRegistrationStatus;
 use App\Exceptions\Integration\ExternalServiceException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -67,7 +68,11 @@ class MapasClient
         return collect($this->get('/api/opportunity/findRegistrations', [
             '@select' => 'id,createTimestamp,sentTimestamp',
             '@opportunity' => $noticeId,
-            'status' => 'IN(10,8)',
+            'status' => sprintf(
+                'IN(%d,%d)',
+                MapasRegistrationStatus::SELECIONADA->value,
+                MapasRegistrationStatus::SUPLENTE->value,
+            ),
         ]));
     }
 
@@ -76,7 +81,7 @@ class MapasClient
         return collect($this->get('/api/opportunity/findRegistrations', [
             '@select' => 'id,number,createTimestamp,sentTimestamp',
             '@opportunity' => $opportunityId,
-            'status' => 'EQ(1)',
+            'status' => sprintf('EQ(%d)', MapasRegistrationStatus::PENDENTE->value),
         ]));
     }
 

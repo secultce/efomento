@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\MapasRegistrationStatus;
 use App\Services\MapasClient;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Collection;
@@ -33,7 +34,11 @@ class MapasClientTest extends TestCase
             && strtok($request->url(), '?') === 'https://mapas.test/api/opportunity/findRegistrations'
             && $request['@opportunity'] === 7784
             && $request['@select'] === 'id,createTimestamp,sentTimestamp'
-            && $request['status'] === 'IN(10,8)'
+            && $request['status'] === sprintf(
+                'IN(%d,%d)',
+                MapasRegistrationStatus::SELECIONADA->value,
+                MapasRegistrationStatus::SUPLENTE->value,
+            )
         );
         Http::assertSentCount(1);
 
