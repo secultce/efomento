@@ -83,6 +83,10 @@ function clear() {
 const expenseNature = ref(null);
 const applyingExpenseNature = ref(false);
 
+const hasProjectsWithExpenseNature = computed(() => {
+    return props.projects.filter((p) => selected.value?.includes(p.id)).some((p) => p.opening?.expense_nature);
+});
+
 const canApplyExpenseNature = computed(
     () => canAssignExpenseNature.value && !!expenseNature.value && selected.value?.length > 0
 );
@@ -192,47 +196,58 @@ function applyExpenseNature() {
         </div>
 
         <div
-            v-if="selectedPhase === 'abertura' && canAssignExpenseNature"
-            class="d-flex w-full items-center gap-4 mt-2 mb-4"
+            v-if="selectedPhase === 'abertura'"
+            v-permission="{
+                condition: canAssignExpenseNature,
+                message:
+                    'Você não tem permissão para atribuir a natureza da despesa, contate o administrador do sistema.',
+            }"
+            class="mt-2 mb-4"
         >
-            <label
-                for="bulk-expense-nature"
-                class="-mr-2 shrink-0 whitespace-nowrap text-sm leading-tight text-[#3b3b3c]"
-            >
-                Tipo de pessoa jurídica dos<br />
-                proponentes selecionados:
-            </label>
+            <div class="d-flex w-full items-center gap-4">
+                <label
+                    for="bulk-expense-nature"
+                    class="-mr-2 shrink-0 whitespace-nowrap text-sm leading-tight text-[#3b3b3c]"
+                >
+                    Tipo de pessoa jurídica dos<br />
+                    proponentes selecionados:
+                </label>
 
-            <v-select
-                id="bulk-expense-nature"
-                v-model="expenseNature"
-                :items="expenseNatures"
-                item-title="legal_entity_type"
-                item-value="value"
-                :item-props="(item) => ({ subtitle: item.label })"
-                :placeholder="
-                    expenseNatures.length
-                        ? 'Escolha se com ou sem fins lucrativos ou tipo jurídico'
-                        : 'Importe a planilha de dotação orçamentária para habilitar'
-                "
-                :disabled="!expenseNatures.length"
-                variant="solo-filled"
-                flat
-                density="compact"
-                hide-details
-                class="flex-1"
-                data-cy="bulk-expense-nature-select"
-            />
+                <v-select
+                    id="bulk-expense-nature"
+                    v-model="expenseNature"
+                    :items="expenseNatures"
+                    item-title="legal_entity_type"
+                    item-value="value"
+                    :item-props="(item) => ({ subtitle: item.label })"
+                    :placeholder="
+                        expenseNatures.length
+                            ? 'Escolha se com ou sem fins lucrativos ou tipo jurídico'
+                            : 'Importe a planilha de dotação orçamentária para habilitar'
+                    "
+                    :disabled="!expenseNatures.length"
+                    variant="solo-filled"
+                    flat
+                    density="compact"
+                    hide-details
+                    class="flex-1"
+                    data-cy="bulk-expense-nature-select"
+                />
 
-            <v-btn
-                class="!shadow-none !font-bold !bg-[#ffcc05FF] !text-[#2d353fFF] !h-[3em] rounded-lg flex-[0_0_14em]"
-                :disabled="!canApplyExpenseNature"
-                :loading="applyingExpenseNature"
-                data-cy="bulk-expense-nature-apply"
-                @click="applyExpenseNature"
-            >
-                Aplicar aos selecionados
-            </v-btn>
+                <v-btn
+                    class="!shadow-none !font-bold !bg-[#ffcc05FF] !text-[#2d353fFF] !h-[3em] rounded-lg flex-[0_0_14em]"
+                    :disabled="!canApplyExpenseNature"
+                    :loading="applyingExpenseNature"
+                    data-cy="bulk-expense-nature-apply"
+                    @click="applyExpenseNature"
+                >
+                    Aplicar aos selecionados
+                </v-btn>
+            </div>
+            <p v-if="hasProjectsWithExpenseNature" class="mt-1 text-orange-600 text-xs">
+                Um ou mais projetos selecionados já possuem natureza da despesa. Ao atribuir uma nova, a anterior será
+                substituída.
+            </p>
         </div>
 
         <ListDataTable
