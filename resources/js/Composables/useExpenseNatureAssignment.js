@@ -11,7 +11,7 @@ export function useExpenseNatureAssignment() {
         return (projects ?? []).filter((p) => selectedIds?.includes(p.id)).some((p) => p.opening?.expense_nature);
     };
 
-    const assign = (selectedIds, expenseNature, { onSuccess } = {}) => {
+    const assign = (selectedIds, expenseNature, { onSuccess, onFinish } = {}) => {
         const projectIds = [...selectedIds];
 
         processing.value = true;
@@ -39,6 +39,7 @@ export function useExpenseNatureAssignment() {
                 },
                 onFinish: () => {
                     processing.value = false;
+                    onFinish?.();
                 },
             }
         );
