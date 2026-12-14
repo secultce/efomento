@@ -3,6 +3,8 @@ import { PHASES } from '../constants/phases.js';
 import Notice from '../../pages/notice/NoticePage.js';
 import Project from '../../pages/project/ProjectPage';
 import FormalizationTab from '../../pages/project/formalizationTab/FormalizationTab.js';
+import ProcessTramit from '../../pages/project/processTramit/ProcessTramit.js';
+import ReturnProcess from '../../pages/project/returnProcess/ReturnProcess.js';
 
 class ForamlizationWorkflow {
     accessFormalizationTab({ role, notice, project }) {
@@ -70,16 +72,14 @@ class ForamlizationWorkflow {
     tramitWithRequiredFieldsEmpty({ role, notice, project }) {
         this.accessFormalizationTab({ role, notice, project });
 
-        FormalizationTab.clickTramitDisable();
+        ProcessTramit.clickTramitButton();
+        ProcessTramit.confirmTramit();
         FormalizationTab.displayRequiredFieldsMessageError();
     }
 
-    returnProcessToLealAnalysisTab({ role, notice, project, documentType }) {
+    returnProcessToLegalAnalysisPhase({ role, notice, project, documentType }) {
         this.accessFormalizationTab({ role, notice, project });
-        FormalizationTab.clickReturnProcessButton();
-        FormalizationTab.fillReturnMotive(documentType);
-        FormalizationTab.clickSaveReturnMotiveButton();
-        FormalizationTab.displayReturnSuccessMessage();
+        ReturnProcess.retunProcesss(documentType);
     }
 }
 

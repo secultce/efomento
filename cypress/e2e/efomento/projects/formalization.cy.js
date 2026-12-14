@@ -23,7 +23,7 @@ describe('Formalization', () => {
     });
 
     describe('Validations', () => {
-        it('should display a a message error when tramit process with required fields empty', function () {
+        it('should display an error when forwarding a project with required fields empty', function () {
             FormalizationWorkflow.tramitWithRequiredFieldsEmpty({
                 role: 'formalization',
                 notice: this.notice.notice,
@@ -73,12 +73,16 @@ describe('Formalization', () => {
 
     describe('Tramit and Return Process', () => {
         it('should return process to legal analysis phase', function () {
-            FormalizationWorkflow.returnProcessToLealAnalysisTab({
+            const notice = this.notice.notice;
+            const project = this.project.formalization;
+            FormalizationWorkflow.returnProcessToLegalAnalysisPhase({
                 role: 'formalization',
-                notice: this.notice.notice,
-                project: this.project.formalization,
+                notice,
+                project,
                 documentType: DOCUMENTS.devolutionMotive,
             });
+
+            ProjectWorkflow.validateProjectPhase({ notice, project, phase: PHASES.LEGAL_ANALYSIS });
         });
     });
 });

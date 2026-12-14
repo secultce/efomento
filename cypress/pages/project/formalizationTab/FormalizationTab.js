@@ -64,18 +64,6 @@ class FormalizationTab {
             .should('exist')
             .and('contain.text', 'Preencha e salve todos os campos obrigatórios em destaque antes de tramitar.');
     }
-
-    clickTramitDisable() {
-        cy.get(el.tramitContainer).should('be.visible').click();
-    }
-
-    clickTramimtButton() {
-        cy.get(el.tramitButton).click();
-    }
-
-    displayReturnSuccessMessage() {
-        cy.get(el.returnProcessSuccessMessage, { timeout: 5000 }).contains('Processo devolvido com sucesso!');
-    }
 }
 
 export default new FormalizationTab();

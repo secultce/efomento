@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\CategoryType;
 use App\Enums\OpeningStatus;
 use App\Enums\ProjectStageSlug;
 use App\Enums\ProjectStageStatus;
@@ -35,9 +36,10 @@ class CypressProjectSeeder extends Seeder
             'lara.pimentel@secult.ce.gov.br'
         )->firstOrFail();
 
-        $agent = Agent::factory()->create();
-
-        $category = Category::factory()->create();
+        $category = Category::restoreOrCreate([
+            'name' => 'Projetos Cypress',
+            'type' => CategoryType::PROJETO,
+        ]);
 
         /*
          * Project used by tests that start in the Opening phase.
@@ -63,6 +65,27 @@ class CypressProjectSeeder extends Seeder
         );
 
         $opening->supervisors()->delete();
+        $opening->update(['bank_id' => null]);
+
+        $openingProject->registrationPhases()->updateOrCreate(
+            ['registration_id' => 1],
+            [
+                'phase_order' => 1,
+                'is_first' => true,
+                'status' => 10,
+                'data' => ['opportunity' => ['name' => 'Inscrição inicial Cypress']],
+            ]
+        );
+
+        $openingProject->registrationPhases()->updateOrCreate(
+            ['registration_id' => 2],
+            [
+                'phase_order' => 2,
+                'is_first' => false,
+                'status' => 10,
+                'data' => ['opportunity' => ['name' => 'Inscrição complementar Cypress']],
+            ]
+        );
 
         $this->setProjectStage(
             project: $openingProject,
@@ -100,6 +123,8 @@ class CypressProjectSeeder extends Seeder
         $this->createLegalAnalysisFiles(
             project: $legalAnalysisProject,
         );
+
+        $legalAnalysisProject->legalAnalysis?->files()->delete();
 
         /*
          * Project used by tests that start in the Formalization phase.

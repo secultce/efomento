@@ -1,4 +1,4 @@
-import { elements as el } from './elements';
+import { elements as el } from './elements.js';
 
 class Notice {
     visitPage() {
