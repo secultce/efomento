@@ -1,20 +1,62 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import ListDataTable from '@/Components/ListDataTable.vue';
+import { useSnackbar } from '@/Composables/useSnackbar';
+import { usePermissions } from '@/Composables/usePermissions';
+import { assignExpenseNature } from '@/Services/projectService';
 
 const props = defineProps({
     projects: { type: Array, default: () => [] },
     tableConfig: { type: Object, default: null },
     search: { type: String, default: '' },
+    totalProjects: { type: Number, default: 0 },
+    expenseNatures: { type: Array, default: () => [] },
 });
 
-const emit = defineEmits(['update:search', 'clearPhaseFilter', 'update:selectedProjects', 'action']);
+const emit = defineEmits(['update:search', 'clearPhaseFilter', 'update:selectedProjects', 'action', 'saved']);
 
 const selected = defineModel({ type: Array, default: () => [] });
 
+const { showSnackbar } = useSnackbar();
+const { canAssignExpenseNature } = usePermissions();
+
+const selectedCategory = ref(null);
+
+const categoryOptions = computed(() => {
+    const categories = new Map();
+
+    props.projects?.forEach((project) => {
+        if (project.category?.id) {
+            categories.set(project.category.id, project.category.name);
+        }
+    });
+
+    return [...categories]
+        .map(([value, title]) => ({ value, title }))
+        .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+});
+
+const filteredProjects = computed(() => {
+    if (!selectedCategory.value) {
+        return props.projects ?? [];
+    }
+
+    return props.projects?.filter((p) => p.category?.id === selectedCategory.value) ?? [];
+});
+
+// Evita manter selecionados projetos que ficaram ocultos pelo filtro de categoria.
+watch(filteredProjects, (visible) => {
+    const visibleIds = new Set(visible.map((p) => p.id));
+    const kept = selected.value?.filter((id) => visibleIds.has(id)) ?? [];
+
+    if (kept.length !== selected.value?.length) {
+        selected.value = kept;
+    }
+});
+
 const isSelectable = computed(() => props.tableConfig?.isSelectable ?? (() => true));
 
-const selectableProjects = computed(() => props.projects?.filter((p) => isSelectable.value(p)) ?? []);
+const selectableProjects = computed(() => filteredProjects.value.filter((p) => isSelectable.value(p)));
 
 const allSelected = computed(
     () => selectableProjects.value.length > 0 && selectableProjects.value.every((p) => selected.value?.includes(p.id))
@@ -33,13 +75,60 @@ function onSearch(value) {
 }
 
 function clear() {
+    selectedCategory.value = null;
     emit('clearPhaseFilter');
+}
+
+const expenseNature = ref(null);
+const applyingExpenseNature = ref(false);
+
+const canApplyExpenseNature = computed(
+    () => canAssignExpenseNature.value && !!expenseNature.value && selected.value?.length > 0
+);
+
+function applyExpenseNature() {
+    if (!canApplyExpenseNature.value) {
+        return;
+    }
+
+    applyingExpenseNature.value = true;
+
+    assignExpenseNature(
+        {
+            selected_projects: selected.value,
+            expense_nature: expenseNature.value,
+        },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                showSnackbar(
+                    selected.value.length === 1
+                        ? 'Natureza da despesa atribuída ao projeto'
+                        : 'Natureza da despesa atribuída aos projetos',
+                    'success'
+                );
+                expenseNature.value = null;
+                emit('saved');
+            },
+            onError: (errors) => {
+                const message =
+                    Object.values(errors).flat().join(', ') || 'Ocorreu um erro ao atribuir a natureza da despesa';
+                showSnackbar(message, 'error');
+            },
+            onFinish: () => {
+                applyingExpenseNature.value = false;
+            },
+        }
+    );
 }
 </script>
 
 <template>
     <div class="flex flex-col w-full h-full">
-        <h3 class="!text-[#1a1a1aFF] mb-4">Lista de agentes culturais em processo</h3>
+        <h3 class="!text-[#1a1a1aFF] mb-1">Lista de agentes culturais em processo</h3>
+        <p class="text-sm text-[#3b3b3c] mb-4">
+            Marque os selecionados abaixo para ativar as ações disponíveis ao lado
+        </p>
 
         <div class="d-flex w-full items-center gap-4">
             <v-text-field
@@ -50,7 +139,7 @@ function clear() {
                 density="compact"
                 hide-details
                 rounded="xl"
-                class="mb-2"
+                class="mb-2 flex-[1.4_1_0%]"
                 data-cy="find-project-input"
                 @update:model-value="onSearch"
             />
@@ -64,6 +153,7 @@ function clear() {
                 @click="clear"
             >
                 Exibir todos os proponentes
+                <span class="ml-3 text-[#1a1a1a]" data-cy="total-projects-count">{{ totalProjects }}</span>
             </v-btn>
 
             <v-btn
@@ -82,12 +172,61 @@ function clear() {
                 />
                 Marcar todos
             </v-btn>
+
+            <v-select
+                v-model="selectedCategory"
+                :items="categoryOptions"
+                placeholder="Filtrar por categoria"
+                variant="outlined"
+                density="compact"
+                hide-details
+                clearable
+                class="mb-2 flex-[1_1_0%]"
+                data-cy="category-filter-select"
+            />
+        </div>
+
+        <div v-if="canAssignExpenseNature" class="d-flex w-full items-center gap-4 mt-2 mb-4">
+            <label for="bulk-expense-nature" class="text-sm text-[#3b3b3c] leading-tight max-w-[14em] shrink-0">
+                Tipo de pessoa jurídica dos proponentes selecionados:
+            </label>
+
+            <v-select
+                id="bulk-expense-nature"
+                v-model="expenseNature"
+                :items="expenseNatures"
+                item-title="legal_entity_type"
+                item-value="value"
+                :item-props="(item) => ({ subtitle: item.label })"
+                :placeholder="
+                    expenseNatures.length
+                        ? 'Escolha se com ou sem fins lucrativos ou tipo jurídico'
+                        : 'Importe a planilha de dotação orçamentária para habilitar'
+                "
+                :disabled="!expenseNatures.length"
+                variant="solo-filled"
+                flat
+                density="compact"
+                hide-details
+                class="flex-1"
+                data-cy="bulk-expense-nature-select"
+            />
+
+            <v-btn
+                class="!shadow-none !font-bold !bg-[#ffcc05FF] !text-[#2d353fFF] !h-[3em] rounded-lg flex-[0_0_14em]"
+                :disabled="!canApplyExpenseNature"
+                :loading="applyingExpenseNature"
+                data-cy="bulk-expense-nature-apply"
+                @click="applyExpenseNature"
+            >
+                Aplicar aos selecionados
+            </v-btn>
         </div>
 
         <ListDataTable
             v-bind="tableConfig"
             v-model="selected"
-            :items="projects"
+            :items="filteredProjects"
             selectable
             data-cy="project-list-table"
             @action="(payload) => emit('action', payload)"

@@ -30,6 +30,7 @@ const props = defineProps({
     monitoringReportRequestDeadlines: { type: Array, default: () => [] },
     supervisorsAvailable: { type: Array, default: () => [] },
     monitoringReportsCount: { type: Number, default: 0 },
+    totalProjects: { type: Number, default: 0 },
     hasBudgetAllocations: Boolean,
     availableExpenseNatures: { type: Array, default: () => [] },
 });
@@ -292,6 +293,11 @@ const data = computed(() => {
     }
 
     columns.push({
+        label: 'Categoria',
+        value: (item) => item.category?.name ?? '-',
+    });
+
+    columns.push({
         label: 'Fase',
         value: (item) => item.phase ?? '-',
     });
@@ -375,7 +381,10 @@ function handleAction({ action, item }) {
                         :projects="projects"
                         :table-config="tableConfig"
                         :search="search"
+                        :total-projects="totalProjects"
+                        :expense-natures="availableExpenseNatures"
                         @update:search="onSearch"
+                        @saved="handleSaved"
                         @clear-phase-filter="clearPhaseFilter"
                         @action="handleAction"
                     />
