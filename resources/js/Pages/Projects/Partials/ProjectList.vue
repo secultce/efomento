@@ -1,9 +1,9 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import ListDataTable from '@/Components/ListDataTable.vue';
-import { useSnackbar } from '@/Composables/useSnackbar';
 import { usePermissions } from '@/Composables/usePermissions';
-import { assignExpenseNature } from '@/Services/projectService';
+import { useCategoryFilter } from '@/Composables/useCategoryFilter';
+import { useExpenseNatureAssignment } from '@/Composables/useExpenseNatureAssignment';
 
 const props = defineProps({
     projects: { type: Array, default: () => [] },
@@ -18,46 +18,22 @@ const emit = defineEmits(['update:search', 'clearPhaseFilter', 'update:selectedP
 
 const selected = defineModel({ type: Array, default: () => [] });
 
-const { showSnackbar } = useSnackbar();
 const { canAssignExpenseNature } = usePermissions();
 
-const selectedCategory = ref(null);
+const { selectedCategory, categoryOptions, filteredProjects, clearCategory } = useCategoryFilter(
+    () => props.projects,
+    selected
+);
 
-const categoryOptions = computed(() => {
-    const categories = new Map();
-
-    props.projects?.forEach((project) => {
-        if (project.category?.id) {
-            categories.set(project.category.id, project.category.name);
-        }
-    });
-
-    return [...categories]
-        .map(([value, title]) => ({ value, title }))
-        .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
-});
-
-const filteredProjects = computed(() => {
-    if (!selectedCategory.value) {
-        return props.projects ?? [];
-    }
-
-    return props.projects?.filter((p) => p.category?.id === selectedCategory.value) ?? [];
-});
-
-watch(filteredProjects, (visible) => {
-    const visibleIds = new Set(visible.map((p) => p.id));
-    const kept = selected.value?.filter((id) => visibleIds.has(id)) ?? [];
-
-    if (kept.length !== selected.value?.length) {
-        selected.value = kept;
-    }
-});
-
-const isSelectable = computed(() => props.tableConfig?.isSelectable ?? (() => true));
+const {
+    processing: applyingExpenseNature,
+    hasProjectsWithExpenseNature: anyHasExpenseNature,
+    assign,
+} = useExpenseNatureAssignment();
 
 const expenseNature = ref(null);
-const applyingExpenseNature = ref(false);
+
+const isSelectable = computed(() => props.tableConfig?.isSelectable ?? (() => true));
 
 const isSelectableNow = (item) => !applyingExpenseNature.value && isSelectable.value(item);
 
@@ -84,13 +60,11 @@ function onSearch(value) {
 }
 
 function clear() {
-    selectedCategory.value = null;
+    clearCategory();
     emit('clearPhaseFilter');
 }
 
-const hasProjectsWithExpenseNature = computed(() => {
-    return props.projects.filter((p) => selected.value?.includes(p.id)).some((p) => p.opening?.expense_nature);
-});
+const hasProjectsWithExpenseNature = computed(() => anyHasExpenseNature(props.projects, selected.value));
 
 const canApplyExpenseNature = computed(
     () => canAssignExpenseNature.value && !!expenseNature.value && selected.value?.length > 0
@@ -101,37 +75,12 @@ function applyExpenseNature() {
         return;
     }
 
-    applyingExpenseNature.value = true;
-
-    const projectIds = [...selected.value];
-
-    assignExpenseNature(
-        {
-            selected_projects: projectIds,
-            expense_nature: expenseNature.value,
+    assign(selected.value, expenseNature.value, {
+        onSuccess: () => {
+            expenseNature.value = null;
+            emit('saved');
         },
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                showSnackbar(
-                    projectIds.length === 1
-                        ? 'Natureza da despesa atribuída ao projeto'
-                        : 'Natureza da despesa atribuída aos projetos',
-                    'success'
-                );
-                expenseNature.value = null;
-                emit('saved');
-            },
-            onError: (errors) => {
-                const message =
-                    Object.values(errors).flat().join(', ') || 'Ocorreu um erro ao atribuir a natureza da despesa';
-                showSnackbar(message, 'error');
-            },
-            onFinish: () => {
-                applyingExpenseNature.value = false;
-            },
-        }
-    );
+    });
 }
 </script>
 
@@ -142,7 +91,7 @@ function applyExpenseNature() {
             Marque os selecionados abaixo para ativar as ações disponíveis ao lado
         </p>
 
-        <div class="d-flex w-full items-center gap-4">
+        <div class="mb-2 flex w-full flex-col items-stretch gap-2 md:flex-row md:items-center md:gap-4">
             <v-text-field
                 :model-value="search"
                 placeholder="Busque pelo agente ou nº do processo"
@@ -151,14 +100,14 @@ function applyExpenseNature() {
                 density="compact"
                 hide-details
                 rounded="xl"
-                class="mb-2 min-w-0 flex-[1.4_1_0%]"
+                class="min-w-0 md:flex-[1.4_1_0%]"
                 data-cy="find-project-input"
                 @update:model-value="onSearch"
             />
 
             <v-btn
                 variant="outlined"
-                class="!text-[#008344] !font-bold !border-[#008344] flex-none !h-[3em] mb-2 !px-3 !py-1"
+                class="!text-[#008344] !font-bold !border-[#008344] flex-none !h-[3em] !px-3 !py-1"
                 density="compact"
                 rounded="lg"
                 data-cy="show-all-agents"
@@ -170,7 +119,7 @@ function applyExpenseNature() {
 
             <v-btn
                 variant="outlined"
-                class="!font-bold !border-[#cccccc] !text-[#3b3b3c] flex-none !h-[3em] mb-2 !px-3 !py-1"
+                class="!font-bold !border-[#cccccc] !text-[#3b3b3c] flex-none !h-[3em] !px-3 !py-1"
                 density="compact"
                 rounded="lg"
                 :disabled="applyingExpenseNature"
@@ -194,7 +143,7 @@ function applyExpenseNature() {
                 density="compact"
                 hide-details
                 clearable
-                class="category-filter mb-2 min-w-0 flex-[1_1_0%]"
+                class="category-filter min-w-0 md:flex-[1_1_0%]"
                 data-cy="category-filter-select"
             >
                 <template #selection="{ item }">
@@ -225,7 +174,7 @@ function applyExpenseNature() {
                     id="bulk-expense-nature"
                     v-model="expenseNature"
                     :items="expenseNatures"
-                    item-title="legal_entity_type"
+                    item-title="proponent_type_label"
                     item-value="value"
                     :item-props="(item) => ({ subtitle: item.label })"
                     :placeholder="

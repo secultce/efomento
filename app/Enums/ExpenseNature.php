@@ -31,7 +31,7 @@ enum ExpenseNature: string implements HasLabel
         };
     }
 
-    public function legalEntityType(): string
+    public function proponentTypeLabel(): string
     {
         return match ($this) {
             self::CONTRIBUICOES_SEM_FINS_LUCRATIVOS => 'Pessoa jurídica sem fins lucrativos',

@@ -64,7 +64,7 @@ class ProjectExpenseNatureService
             ->filter(fn (array $option) => in_array($option['value'], $imported, true))
             ->map(fn (array $option) => [
                 ...$option,
-                'legal_entity_type' => ExpenseNature::from($option['value'])->legalEntityType(),
+                'proponent_type_label' => ExpenseNature::from($option['value'])->proponentTypeLabel(),
             ])
             ->values()
             ->all();
