@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\MapasOpportunityStatus;
 use App\Enums\MapasRegistrationStatus;
 use App\Exceptions\Integration\ExternalServiceException;
 use Illuminate\Http\Client\ConnectionException;
@@ -59,7 +60,7 @@ class MapasClient
             '@select' => 'id,name,singleUrl,status',
             '@seals' => $seal,
             '@permissions' => 'view',
-            'status' => 'EQ(-1)',
+            'status' => sprintf('EQ(%d)', MapasOpportunityStatus::FASE->value),
         ]));
     }
 
