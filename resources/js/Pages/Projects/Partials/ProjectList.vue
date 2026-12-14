@@ -247,7 +247,6 @@ function applyExpenseNature() {
 </template>
 
 <style scoped>
-/* Categoria longa não pode alargar o select e espremer os botões ao lado. */
 .category-filter :deep(.v-field__input) {
     flex-wrap: nowrap;
     min-width: 0;
