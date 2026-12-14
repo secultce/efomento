@@ -381,6 +381,7 @@ function handleAction({ action, item }) {
                         :projects="projects"
                         :table-config="tableConfig"
                         :search="search"
+                        :selected-phase="selectedPhase"
                         :total-projects="totalProjects"
                         :expense-natures="availableExpenseNatures"
                         @update:search="onSearch"

@@ -9,6 +9,7 @@ const props = defineProps({
     projects: { type: Array, default: () => [] },
     tableConfig: { type: Object, default: null },
     search: { type: String, default: '' },
+    selectedPhase: { type: String, default: null },
     totalProjects: { type: Number, default: 0 },
     expenseNatures: { type: Array, default: () => [] },
 });
@@ -139,14 +140,14 @@ function applyExpenseNature() {
                 density="compact"
                 hide-details
                 rounded="xl"
-                class="mb-2 flex-[1.4_1_0%]"
+                class="mb-2 min-w-0 flex-[1.4_1_0%]"
                 data-cy="find-project-input"
                 @update:model-value="onSearch"
             />
 
             <v-btn
                 variant="outlined"
-                class="!text-[#008344] !font-bold !border-[#008344] flex-[1_1_0%] !h-[3em] mb-2 !px-2 !py-1"
+                class="!text-[#008344] !font-bold !border-[#008344] flex-none !h-[3em] mb-2 !px-3 !py-1"
                 density="compact"
                 rounded="lg"
                 data-cy="show-all-agents"
@@ -158,7 +159,7 @@ function applyExpenseNature() {
 
             <v-btn
                 variant="outlined"
-                class="!font-bold !border-[#cccccc] !text-[#3b3b3c] flex-[1_1_0%] !h-[3em] mb-2 !px-2 !py-1"
+                class="!font-bold !border-[#cccccc] !text-[#3b3b3c] flex-none !h-[3em] mb-2 !px-3 !py-1"
                 density="compact"
                 rounded="lg"
                 @click="toggleAll"
@@ -181,14 +182,25 @@ function applyExpenseNature() {
                 density="compact"
                 hide-details
                 clearable
-                class="mb-2 flex-[1_1_0%]"
+                class="category-filter mb-2 min-w-0 flex-[1_1_0%]"
                 data-cy="category-filter-select"
-            />
+            >
+                <template #selection="{ item }">
+                    <span class="v-select__selection-text" :title="item.title">{{ item.title }}</span>
+                </template>
+            </v-select>
         </div>
 
-        <div v-if="canAssignExpenseNature" class="d-flex w-full items-center gap-4 mt-2 mb-4">
-            <label for="bulk-expense-nature" class="text-sm text-[#3b3b3c] leading-tight max-w-[14em] shrink-0">
-                Tipo de pessoa jurídica dos proponentes selecionados:
+        <div
+            v-if="selectedPhase === 'abertura' && canAssignExpenseNature"
+            class="d-flex w-full items-center gap-4 mt-2 mb-4"
+        >
+            <label
+                for="bulk-expense-nature"
+                class="-mr-2 shrink-0 whitespace-nowrap text-sm leading-tight text-[#3b3b3c]"
+            >
+                Tipo de pessoa jurídica dos<br />
+                proponentes selecionados:
             </label>
 
             <v-select
@@ -233,3 +245,22 @@ function applyExpenseNature() {
         />
     </div>
 </template>
+
+<style scoped>
+/* Categoria longa não pode alargar o select e espremer os botões ao lado. */
+.category-filter :deep(.v-field__input) {
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+
+.category-filter :deep(.v-select__selection) {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.category-filter :deep(.v-select__selection-text) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+</style>
