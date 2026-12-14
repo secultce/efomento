@@ -45,7 +45,6 @@ const filteredProjects = computed(() => {
     return props.projects?.filter((p) => p.category?.id === selectedCategory.value) ?? [];
 });
 
-// Evita manter selecionados projetos que ficaram ocultos pelo filtro de categoria.
 watch(filteredProjects, (visible) => {
     const visibleIds = new Set(visible.map((p) => p.id));
     const kept = selected.value?.filter((id) => visibleIds.has(id)) ?? [];
@@ -57,6 +56,11 @@ watch(filteredProjects, (visible) => {
 
 const isSelectable = computed(() => props.tableConfig?.isSelectable ?? (() => true));
 
+const expenseNature = ref(null);
+const applyingExpenseNature = ref(false);
+
+const isSelectableNow = (item) => !applyingExpenseNature.value && isSelectable.value(item);
+
 const selectableProjects = computed(() => filteredProjects.value.filter((p) => isSelectable.value(p)));
 
 const allSelected = computed(
@@ -64,6 +68,10 @@ const allSelected = computed(
 );
 
 function toggleAll() {
+    if (applyingExpenseNature.value) {
+        return;
+    }
+
     if (allSelected.value) {
         selected.value = [];
     } else {
@@ -80,9 +88,6 @@ function clear() {
     emit('clearPhaseFilter');
 }
 
-const expenseNature = ref(null);
-const applyingExpenseNature = ref(false);
-
 const hasProjectsWithExpenseNature = computed(() => {
     return props.projects.filter((p) => selected.value?.includes(p.id)).some((p) => p.opening?.expense_nature);
 });
@@ -98,16 +103,18 @@ function applyExpenseNature() {
 
     applyingExpenseNature.value = true;
 
+    const projectIds = [...selected.value];
+
     assignExpenseNature(
         {
-            selected_projects: selected.value,
+            selected_projects: projectIds,
             expense_nature: expenseNature.value,
         },
         {
             preserveScroll: true,
             onSuccess: () => {
                 showSnackbar(
-                    selected.value.length === 1
+                    projectIds.length === 1
                         ? 'Natureza da despesa atribuída ao projeto'
                         : 'Natureza da despesa atribuída aos projetos',
                     'success'
@@ -166,6 +173,7 @@ function applyExpenseNature() {
                 class="!font-bold !border-[#cccccc] !text-[#3b3b3c] flex-none !h-[3em] mb-2 !px-3 !py-1"
                 density="compact"
                 rounded="lg"
+                :disabled="applyingExpenseNature"
                 @click="toggleAll"
             >
                 <v-checkbox-btn
@@ -204,10 +212,10 @@ function applyExpenseNature() {
             }"
             class="mt-2 mb-4"
         >
-            <div class="d-flex w-full items-center gap-4">
+            <div class="flex w-full flex-col items-stretch gap-2 md:flex-row md:items-center md:gap-4">
                 <label
                     for="bulk-expense-nature"
-                    class="-mr-2 shrink-0 whitespace-nowrap text-sm leading-tight text-[#3b3b3c]"
+                    class="md:-mr-2 shrink-0 whitespace-nowrap text-sm leading-tight text-[#3b3b3c]"
                 >
                     Tipo de pessoa jurídica dos<br />
                     proponentes selecionados:
@@ -225,17 +233,17 @@ function applyExpenseNature() {
                             ? 'Escolha se com ou sem fins lucrativos ou tipo jurídico'
                             : 'Importe a planilha de dotação orçamentária para habilitar'
                     "
-                    :disabled="!expenseNatures.length"
+                    :disabled="!expenseNatures.length || applyingExpenseNature"
                     variant="solo-filled"
                     flat
                     density="compact"
                     hide-details
-                    class="flex-1"
+                    class="min-w-0 flex-1"
                     data-cy="bulk-expense-nature-select"
                 />
 
                 <v-btn
-                    class="!shadow-none !font-bold !bg-[#ffcc05FF] !text-[#2d353fFF] !h-[3em] rounded-lg flex-[0_0_14em]"
+                    class="!shadow-none !font-bold !bg-[#ffcc05FF] !text-[#2d353fFF] !h-[3em] rounded-lg md:flex-[0_0_14em]"
                     :disabled="!canApplyExpenseNature"
                     :loading="applyingExpenseNature"
                     data-cy="bulk-expense-nature-apply"
@@ -253,6 +261,7 @@ function applyExpenseNature() {
         <ListDataTable
             v-bind="tableConfig"
             v-model="selected"
+            :is-selectable="isSelectableNow"
             :items="filteredProjects"
             selectable
             data-cy="project-list-table"
