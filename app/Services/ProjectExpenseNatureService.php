@@ -62,6 +62,10 @@ class ProjectExpenseNatureService
 
         return collect(ExpenseNature::options())
             ->filter(fn (array $option) => in_array($option['value'], $imported, true))
+            ->map(fn (array $option) => [
+                ...$option,
+                'proponent_type_label' => ExpenseNature::from($option['value'])->proponentTypeLabel(),
+            ])
             ->values()
             ->all();
     }

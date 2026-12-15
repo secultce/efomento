@@ -126,6 +126,8 @@ class ProjectController extends Controller
                 ->select('id', 'name')
                 ->get(),
 
+            'totalProjects' => (clone $phaseCountQuery)->count(),
+
             'monitoringReportsCount' => $notice->projects()->whereHas('monitoring')->count(),
 
             'hasBudgetAllocations' => $notice->budgetAllocations()->exists(),
