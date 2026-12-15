@@ -1,7 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { useSnackbar } from '@/Composables/useSnackbar';
-import { assignExpenseNature } from '@/Services/projectService';
+import { useExpenseNatureAssignment } from '@/Composables/useExpenseNatureAssignment';
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
@@ -11,10 +10,9 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'saved']);
 
-const { showSnackbar } = useSnackbar();
+const { processing, assign } = useExpenseNatureAssignment();
 
 const expenseNature = ref(null);
-const processing = ref(false);
 
 const isOpen = computed({
     get: () => props.modelValue,
@@ -27,35 +25,12 @@ const closeDialog = () => {
 };
 
 const save = () => {
-    processing.value = true;
-
-    assignExpenseNature(
-        {
-            selected_projects: props.projectIds,
-            expense_nature: expenseNature.value,
+    assign(props.projectIds, expenseNature.value, {
+        onSuccess: () => {
+            emit('saved');
+            closeDialog();
         },
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                showSnackbar(
-                    props.projectIds.length === 1
-                        ? 'Natureza da despesa atribuída ao projeto'
-                        : 'Natureza da despesa atribuída aos projetos',
-                    'success'
-                );
-                emit('saved');
-                closeDialog();
-            },
-            onError: (errors) => {
-                const message =
-                    Object.values(errors).flat().join(', ') || 'Ocorreu um erro ao atribuir a natureza da despesa';
-                showSnackbar(message, 'error');
-            },
-            onFinish: () => {
-                processing.value = false;
-            },
-        }
-    );
+    });
 };
 </script>
 

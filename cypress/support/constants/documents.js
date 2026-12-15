@@ -61,3 +61,11 @@ export const DOCUMENTS = {
     },
     devolutionMotive: 'Texto para devolução de processo',
 };
+
+export const OPENING_EXECUTION_TERM = {
+    ...DOCUMENTS.executionTerm,
+    selectors: {
+        create: '[data-cy="create-tc-button"]',
+        edit: '[data-cy="edit-tc-button"]',
+    },
+};

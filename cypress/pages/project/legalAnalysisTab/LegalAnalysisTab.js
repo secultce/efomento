@@ -19,16 +19,20 @@ class LegalAnalisysTab {
     }
 
     selectFileStatus(documentStatus) {
+        cy.intercept('PUT', '**/analise-juridica/arquivos/*').as('updateLegalFileStatus');
+
         cy.get(el.documentEvaluationItem)
             .should('have.length.greaterThan', 0)
-            .each(($item) => {
-                cy.wrap($item).find(el.documentEvaluationStatus).should('be.visible').click();
+            .each((_, index) => {
+                cy.get(el.documentEvaluationStatus).eq(index).should('be.visible').click();
 
-                cy.get('.v-overlay__content')
-                    .should('be.visible')
-                    .contains('.v-list-item', documentStatus)
-                    .should('be.visible')
-                    .click();
+                cy.contains('.v-overlay--active .v-list-item', documentStatus).should('be.visible').click();
+
+                cy.wait('@updateLegalFileStatus').its('response.statusCode').should('eq', 200);
+                cy.get(el.documentEvaluationStatus)
+                    .eq(index)
+                    .should('contain.text', documentStatus)
+                    .and('not.have.class', 'v-input--disabled');
             });
     }
 }

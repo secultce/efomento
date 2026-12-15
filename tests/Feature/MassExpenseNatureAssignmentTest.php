@@ -391,6 +391,9 @@ class MassExpenseNatureAssignmentTest extends TestCase
                 ->has('availableExpenseNatures', 2)
                 ->where('availableExpenseNatures.0.value', ExpenseNature::CONTRIBUICOES_SEM_FINS_LUCRATIVOS->value)
                 ->where('availableExpenseNatures.1.value', ExpenseNature::AUXILIO_FINANCEIRO_PESSOA_FISICA->value)
+                ->where('availableExpenseNatures.0.proponent_type_label', 'Pessoa jurídica sem fins lucrativos')
+                ->where('availableExpenseNatures.1.proponent_type_label', 'Pessoa física')
+                ->where('totalProjects', $notice->projects()->count())
             );
     }
 
