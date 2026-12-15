@@ -1,3 +1,4 @@
+import BudgetTab from '../../../pages/project/budget/BudgetTab.js';
 import PaymentWorkflow from '../../../support/workflows/PaymentWorkflow.js';
 import { DOCUMENTS } from '../../../support/constants/documents.js';
 import { PHASES } from '../../../support/constants/phases.js';
@@ -22,79 +23,160 @@ describe('Budget', () => {
         });
 
         it('should block an empty form', function () {
+            // Arrange
             cy.loginByRole('budgetary');
-            BudgetWorkflow.tramitWithMissingFields(this.budget, {
+            const missingFields = {
                 missingOpinion: true,
                 missingNumber: true,
                 missingAmount: true,
-            });
+            };
+            BudgetWorkflow.prepareInstallmentWithMissingFields(this.budget, missingFields);
+
+            // Act
+            BudgetWorkflow.attemptInvalidTransfer();
+
+            // Assert
+            BudgetTab.validateRequiredErrors(missingFields);
+            ProjectWorkflow.validateProjectPhase({ ...this.budget, phase: PHASES.BUDGET });
         });
 
         it('should require the budget opinion', function () {
+            // Arrange
             cy.loginByRole('budgetary');
-            BudgetWorkflow.tramitWithMissingFields(this.budget, { missingOpinion: true });
+            const missingFields = { missingOpinion: true };
+            BudgetWorkflow.prepareInstallmentWithMissingFields(this.budget, missingFields);
+
+            // Act
+            BudgetWorkflow.attemptInvalidTransfer();
+
+            // Assert
+            BudgetTab.validateRequiredErrors(missingFields);
+            ProjectWorkflow.validateProjectPhase({ ...this.budget, phase: PHASES.BUDGET });
         });
 
         it('should require the installment number', function () {
+            // Arrange
             cy.loginByRole('budgetary');
-            BudgetWorkflow.tramitWithMissingFields(this.budget, { missingNumber: true });
+            const missingFields = { missingNumber: true };
+            BudgetWorkflow.prepareInstallmentWithMissingFields(this.budget, missingFields);
+
+            // Act
+            BudgetWorkflow.attemptInvalidTransfer();
+
+            // Assert
+            BudgetTab.validateRequiredErrors(missingFields);
+            ProjectWorkflow.validateProjectPhase({ ...this.budget, phase: PHASES.BUDGET });
         });
 
         it('should require the installment amount', function () {
+            // Arrange
             cy.loginByRole('budgetary');
-            BudgetWorkflow.tramitWithMissingFields(this.budget, { missingAmount: true });
+            const missingFields = { missingAmount: true };
+            BudgetWorkflow.prepareInstallmentWithMissingFields(this.budget, missingFields);
+
+            // Act
+            BudgetWorkflow.attemptInvalidTransfer();
+
+            // Assert
+            BudgetTab.validateRequiredErrors(missingFields);
+            ProjectWorkflow.validateProjectPhase({ ...this.budget, phase: PHASES.BUDGET });
         });
 
         it('should clear validation errors and advance after correction', function () {
+            // Arrange
             cy.loginByRole('budgetary');
             BudgetWorkflow.openBudgetWithOpinion(this.budget);
+            const missingFields = { missingNumber: true, missingAmount: true };
+            BudgetTab.prepareMissingFields(missingFields);
+            BudgetWorkflow.attemptInvalidTransfer();
+            BudgetTab.validateRequiredErrors(missingFields);
+
+            // Act
             BudgetWorkflow.correctAndTramitInstallment(this.installment);
+
+            // Assert
             ProjectWorkflow.validateProjectPhase({ ...this.budget, phase: PHASES.PAYMENT });
         });
 
         it('should save without advancing the project', function () {
+            // Arrange
             cy.loginByRole('budgetary');
             BudgetWorkflow.openBudgetWithOpinion(this.budget);
+
+            // Act
             BudgetWorkflow.saveInstallment(this.installment);
+
+            // Assert
             ProjectWorkflow.validateProjectPhase({ ...this.budget, phase: PHASES.BUDGET });
         });
 
         it('should retain installment data after reload', function () {
+            // Arrange
             cy.loginByRole('budgetary');
             BudgetWorkflow.openBudgetWithOpinion(this.budget);
-            BudgetWorkflow.saveAndVerifyInstallmentAfterReload(this.installment);
+
+            // Act
+            BudgetWorkflow.saveInstallment(this.installment);
+
+            // Assert
+            BudgetWorkflow.verifyInstallmentAfterReload(this.installment);
         });
 
         it('should persist edits to a saved installment', function () {
+            // Arrange
             cy.loginByRole('budgetary');
             BudgetWorkflow.openBudgetWithOpinion(this.budget);
-            BudgetWorkflow.saveAndVerifyInstallmentAfterReload(this.installment);
-            BudgetWorkflow.saveAndVerifyInstallmentAfterReload({
+            BudgetWorkflow.saveInstallment(this.installment);
+            BudgetWorkflow.verifyInstallmentAfterReload(this.installment);
+            const updatedInstallment = {
                 quotaNumber: 2,
                 installmentAmount: 125075,
                 requestDate: '2026-01-16',
-            });
+            };
+
+            // Act
+            BudgetWorkflow.saveInstallment(updatedInstallment);
+
+            // Assert
+            BudgetWorkflow.verifyInstallmentAfterReload(updatedInstallment);
         });
 
         it('should display the transferred installment in Payment', function () {
+            // Arrange
             cy.loginByRole('budgetary');
             BudgetWorkflow.openBudgetWithOpinion(this.budget);
+
+            // Act
             BudgetWorkflow.processProjectToPaymentPhase(this.installment);
 
+            // Assert
             cy.loginByRole('financial');
             PaymentWorkflow.validateTransferredInstallment(this.budget, this.installment);
         });
 
         it('should prevent the financial role from editing the budget', function () {
+            // Arrange
             cy.loginByRole('financial');
-            BudgetWorkflow.validateReadOnlyBudget(this.budget);
+            BudgetWorkflow.openBudget(this.budget);
+            BudgetTab.validateReadOnlyControls();
+
+            // Act
+            BudgetTab.attemptEditInstallmentNumber();
+
+            // Assert
+            BudgetTab.validateEditRestriction();
         });
     });
 
     describe('Generate Documents', () => {
         it('should create budget order', function () {
+            // Arrange
             cy.loginByRole('budgetary');
+
+            // Act
             BudgetWorkflow.createBudgetOpinion(this.budget);
+
+            // Assert
             ProjectWorkflow.validateDocumentCreated({
                 project: this.budget.project,
                 documentType: DOCUMENTS.budgetOrder,
@@ -104,15 +186,26 @@ describe('Budget', () => {
 
     describe('Process and Return Project', () => {
         it('should process project to payment phase', function () {
+            // Arrange
             cy.loginByRole('budgetary');
             BudgetWorkflow.openBudgetWithOpinion(this.budget);
+
+            // Act
             BudgetWorkflow.processProjectToPaymentPhase(this.budget.notice);
+
+            // Assert
             ProjectWorkflow.validateProjectPhase({ ...this.budget, phase: PHASES.PAYMENT });
         });
 
         it('should return project to formalization phase', function () {
+            // Arrange
             cy.loginByRole('budgetary');
-            BudgetWorkflow.returnProjectToFormalizationPhase(this.budget);
+            BudgetWorkflow.openBudget(this.budget);
+
+            // Act
+            BudgetWorkflow.returnProjectToFormalizationPhase();
+
+            // Assert
             ProjectWorkflow.validateProjectPhase({ ...this.budget, phase: PHASES.FORMALIZATION });
         });
     });

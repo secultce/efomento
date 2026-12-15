@@ -29,14 +29,12 @@ class BudgetWorkflows {
         BudgetTab.validateOpinion();
     }
 
-    attemptInvalidTransfer(missingFields) {
-        BudgetTab.prepareMissingFields(missingFields);
+    attemptInvalidTransfer() {
         Tramit.clickTramitButton();
         Tramit.confirmTramit();
-        BudgetTab.validateRequiredErrors(missingFields);
     }
 
-    tramitWithMissingFields(context, missingFields) {
+    prepareInstallmentWithMissingFields(context, missingFields) {
         if (missingFields.missingOpinion) {
             this.openBudget(context);
         } else {
@@ -46,12 +44,10 @@ class BudgetWorkflows {
             quotaNumber: missingFields.missingNumber ? undefined : context.notice.quotaNumber,
             installmentAmount: missingFields.missingAmount ? undefined : context.notice.installmentAmount,
         });
-        this.attemptInvalidTransfer(missingFields);
-        ProjectWorkflow.validateProjectPhase({ ...context, phase: PHASES.BUDGET });
+        BudgetTab.prepareMissingFields(missingFields);
     }
 
     correctAndTramitInstallment(installment) {
-        this.attemptInvalidTransfer({ missingNumber: true, missingAmount: true });
         BudgetTab.fillInstallment(installment);
         BudgetTab.validateNoFieldErrors();
         Tramit.tramit();
@@ -62,8 +58,7 @@ class BudgetWorkflows {
         BudgetTab.save();
     }
 
-    saveAndVerifyInstallmentAfterReload(installment) {
-        this.saveInstallment(installment);
+    verifyInstallmentAfterReload(installment) {
         cy.reload();
         this.accessBudgetOpinionTab();
         BudgetTab.validateInstallment(installment);
@@ -74,13 +69,7 @@ class BudgetWorkflows {
         Tramit.tramit();
     }
 
-    validateReadOnlyBudget(context) {
-        this.openBudget(context);
-        BudgetTab.validateReadOnly();
-    }
-
-    returnProjectToFormalizationPhase(context) {
-        this.openBudget(context);
+    returnProjectToFormalizationPhase() {
         ReturnProcess.retunProcesss(DOCUMENTS.devolutionMotive);
     }
 }

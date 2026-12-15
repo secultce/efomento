@@ -33,7 +33,7 @@ class BudgetTab {
     }
 
     validateSnackbarMessage(message) {
-        cy.get(el.snackbar).contains('.v-snackbar__content', message).should('be.visible');
+        cy.get(el.snackbar).contains(el.snackbarContent, message).should('be.visible');
     }
 
     save() {
@@ -41,12 +41,20 @@ class BudgetTab {
         this.validateSnackbarMessage('Orçamento salvo com sucesso!');
     }
 
-    validateReadOnly() {
+    validateReadOnlyControls() {
         cy.get(el.budgeRightPanel).within(() => {
             cy.contains('button', 'Salvar alterações').should('be.disabled');
             cy.get(el.tramitButton).should('be.disabled');
-            cy.get(el.noticeInstallmentNumberInput).closest('.cursor-not-allowed').children().last().click();
         });
+    }
+
+    attemptEditInstallmentNumber() {
+        cy.get(el.budgeRightPanel).within(() => {
+            cy.get(el.noticeInstallmentNumberInput).closest(el.readOnlyOverlay).children().last().click();
+        });
+    }
+
+    validateEditRestriction() {
         this.validateSnackbarMessage('Usuário não tem permissão para fazer alterações no Orçamento.');
     }
 
