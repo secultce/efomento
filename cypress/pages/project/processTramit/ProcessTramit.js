@@ -15,7 +15,7 @@ class ProcessTramit {
         cy.contains('Confirmar').should('be.visible').click();
     }
 
-    clickUnderstandButton() {
+    validateProcessTramit() {
         cy.contains('Tramitação realizada').should('be.visible');
 
         cy.contains('O processo seguirá com outro setor a partir de agora.').should('be.visible');
@@ -36,7 +36,7 @@ class ProcessTramit {
     tramit() {
         this.clickTramitButton();
         this.confirmTramit();
-        this.clickUnderstandButton();
+        this.validateProcessTramit();
     }
 }
 
