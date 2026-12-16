@@ -14,8 +14,8 @@ class LegalAnalysisTab {
     evaluateAllDocuments(documentStatus) {
         cy.get(el.documentEvaluationItem)
             .should('have.length.greaterThan', 0)
-            .each(($item) => {
-                cy.wrap($item).find(el.documentEvaluationStatus).should('be.visible').click();
+            .each((_, index) => {
+                cy.get(el.documentEvaluationStatus).eq(index).should('be.visible').click();
 
                 cy.get(el.documentStatusOverlay)
                     .should('be.visible')

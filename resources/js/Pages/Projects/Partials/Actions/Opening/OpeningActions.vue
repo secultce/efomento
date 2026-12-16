@@ -5,6 +5,7 @@ import ExpenseNatureDialog from '@/Pages/Projects/Partials/Actions/Opening/Expen
 import { useSnackbar } from '@/Composables/useSnackbar';
 import { useAuth } from '@/Composables/useAuth';
 import { usePermissions } from '@/Composables/usePermissions';
+import { useExpenseNatureAssignment } from '@/Composables/useExpenseNatureAssignment';
 import NoticeHistoryDialog from '@/Pages/Projects/Partials/Actions/NoticeHistoryDialog.vue';
 import { DOCUMENT_TYPES } from '@/Schemas/Config/documentConfig';
 import DocumentActionsList from '../DocumentActionsList.vue';
@@ -12,6 +13,7 @@ import DocumentActionsList from '../DocumentActionsList.vue';
 const { can } = useAuth();
 const { canAssignSupervisor: hasSupervisorRole, canManageNotices, canAssignExpenseNature } = usePermissions();
 const { showSnackbar } = useSnackbar();
+const { hasProjectsWithExpenseNature: anyHasExpenseNature } = useExpenseNatureAssignment();
 
 const props = defineProps({
     selectedProjects: { type: Array, default: () => [] },
@@ -68,9 +70,7 @@ function openExpenseNatureDialog() {
     expenseNatureDialog.value = true;
 }
 
-const hasProjectsWithExpenseNature = computed(() => {
-    return props.projects.filter((p) => props.selectedProjects.includes(p.id)).some((p) => p.opening?.expense_nature);
-});
+const hasProjectsWithExpenseNature = computed(() => anyHasExpenseNature(props.projects, props.selectedProjects));
 
 const viewHistory = ref(false);
 

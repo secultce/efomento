@@ -3,6 +3,7 @@ import LoginWorkflow from '../../../support/workflows/LoginWorkflow.js';
 
 describe('Opening bank selection', () => {
     it('searches the local catalog and preserves the selected bank after saving', () => {
+        cy.resetCypressData();
         // Vuetify overlays can defer resize notifications until the next frame.
         cy.on('uncaught:exception', (error) => {
             if (error.message.includes('ResizeObserver loop completed with undelivered notifications.')) return false;
@@ -38,7 +39,7 @@ describe('Opening bank selection', () => {
         cy.contains('[role="option"]', '001 - Banco do Brasil S.A.').click();
 
         cy.intercept('PATCH', '**/abertura/*/atualizar').as('saveOpening');
-        cy.contains('button', 'Salvar Alterações').click();
+        cy.contains('button', /^Salvar alterações$/i).click();
         cy.wait('@saveOpening').its('request.body.opening.bank_id').should('be.a', 'number');
         cy.contains('Abertura atualizada com sucesso').should('be.visible');
         cy.reload();

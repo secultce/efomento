@@ -173,10 +173,6 @@ class GoogleSheetsService
         $count = 0;
         $failedCount = 0;
         foreach ($rows as $row) {
-            if (($row['STATUS'] ?? null) === 'Desclassificado' || ($row['STATUS'] ?? null) === 'Desistente') {
-                continue;
-            }
-
             $project = $projects->get($row[$projectLookupColumn] ?? null);
 
             if (! $project) {
@@ -744,7 +740,9 @@ class GoogleSheetsService
     private function extractColumns(array $table): array
     {
         return array_map(
-            static fn (array $col): string => (string) (($col['label'] ?? '') !== '' ? $col['label'] : ($col['id'] ?? '')),
+            static fn (array $col): string => ($label = Import::sheetColumn($col['label'] ?? '')) !== ''
+                ? $label
+                : (string) ($col['id'] ?? ''),
             $table['cols'] ?? [],
         );
     }
@@ -762,6 +760,10 @@ class GoogleSheetsService
             $mapped = [];
 
             foreach ($columns as $index => $column) {
+                if (array_key_exists($column, $mapped)) {
+                    continue;
+                }
+
                 $cell = $cells[$index] ?? null;
                 $mapped[$column] = isset($cell['v']) ? $this->parseGvizValue($cell['v']) : null;
             }

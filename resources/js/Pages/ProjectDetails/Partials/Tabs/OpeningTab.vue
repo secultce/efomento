@@ -439,6 +439,7 @@ const registrationPhasesOpen = ref(false);
                                         <text-field
                                             v-model="form.opening.creditor_number"
                                             label="Insira aqui o número"
+                                            data-cy="creditor-number"
                                             :error="errors.creditorNumber"
                                         />
                                     </form-field>
@@ -539,6 +540,7 @@ const registrationPhasesOpen = ref(false);
                                             item-value="value"
                                             :items="props.accountType"
                                             label="Selecione um tipo"
+                                            data-cy="account-type-select"
                                             :error="errors.accountType"
                                         />
                                     </form-field>
@@ -546,6 +548,7 @@ const registrationPhasesOpen = ref(false);
                                         <text-field
                                             v-model="form.opening.branch"
                                             label="Insira aqui a agência"
+                                            data-cy="bank-branch-select"
                                             :error="errors.branch"
                                         />
                                     </form-field>
@@ -553,6 +556,7 @@ const registrationPhasesOpen = ref(false);
                                         <text-field
                                             v-model="form.opening.account"
                                             label="Insira aqui o número da conta"
+                                            data-cy="account-number-input"
                                             :error="errors.account"
                                         />
                                     </form-field>
@@ -596,6 +600,7 @@ const registrationPhasesOpen = ref(false);
                                             variant="outlined"
                                             :items="availablePrincipal"
                                             :error="errors.principalSupervisor"
+                                            data-cy="principal-supervisor"
                                             @update:model-value="() => syncSupervisor(0)"
                                         />
                                     </form-field>

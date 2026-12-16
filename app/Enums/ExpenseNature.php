@@ -31,6 +31,15 @@ enum ExpenseNature: string implements HasLabel
         };
     }
 
+    public function proponentTypeLabel(): string
+    {
+        return match ($this) {
+            self::CONTRIBUICOES_SEM_FINS_LUCRATIVOS => 'Pessoa jurídica sem fins lucrativos',
+            self::CONTRIBUICOES_COM_FINS_LUCRATIVOS => 'Pessoa jurídica com fins lucrativos',
+            self::AUXILIO_FINANCEIRO_PESSOA_FISICA => 'Pessoa física',
+        };
+    }
+
     public static function fromExpenseElement(?string $value): ?self
     {
         if ($value === null || ! preg_match('/^\s*(\d[\d.]*)/', $value, $matches)) {
