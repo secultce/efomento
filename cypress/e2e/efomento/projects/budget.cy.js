@@ -82,6 +82,20 @@ describe('Budget', () => {
             ProjectWorkflow.validateProjectPhase({ ...this.budget, phase: PHASES.BUDGET });
         });
 
+        it('should require the installment amount to be greater than zero', function () {
+            // Arrange
+            cy.loginByRole('budgetary');
+            BudgetWorkflow.prepareInstallmentWithMissingFields(this.budget, { missingAmount: true });
+            BudgetTab.fillInstallment({ installmentAmount: 0 });
+
+            // Act
+            BudgetWorkflow.attemptInvalidTransfer();
+
+            // Assert
+            BudgetTab.validateSnackbarMessage('O valor da parcela deve ser maior que zero.');
+            ProjectWorkflow.validateProjectPhase({ ...this.budget, phase: PHASES.BUDGET });
+        });
+
         it('should clear validation errors and advance after correction', function () {
             // Arrange
             cy.loginByRole('budgetary');

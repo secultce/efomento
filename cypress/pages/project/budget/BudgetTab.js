@@ -65,9 +65,6 @@ class BudgetTab {
             cy.get(el.noticeInstallmentNumberInput).should('have.value', '');
         }
         if (missingAmount) {
-            // Clearing an untouched input may leave the model null instead of emitting zero.
-            cy.get(el.installmentAmountInput).type('1');
-            cy.get(el.installmentAmountInput).clear();
             cy.get(el.installmentAmountInput).should('have.value', '');
         }
     }
@@ -77,11 +74,6 @@ class BudgetTab {
     }
 
     validateRequiredErrors({ missingOpinion, missingNumber, missingAmount }) {
-        // Clearing the currency mask yields zero when the form is saved.
-        if (missingAmount && !missingNumber && !missingOpinion) {
-            this.validateSnackbarMessage('O valor da parcela deve ser maior que zero.');
-            return;
-        }
         this.validateSnackbarMessage('Preencha e salve todos os campos obrigatórios em destaque antes de tramitar.');
         cy.get(el.budgeRightPanel).within(() => {
             cy.contains('O despacho orçamentário precisa ser gerado antes de tramitar').should(
@@ -91,6 +83,10 @@ class BudgetTab {
                 .parent()
                 .contains('Preencha este campo')
                 .should(missingNumber ? 'be.visible' : 'not.exist');
+            cy.contains('label', /Valor da \d+ª parcela/)
+                .parent()
+                .contains('Preencha este campo')
+                .should(missingAmount ? 'be.visible' : 'not.exist');
         });
     }
 
