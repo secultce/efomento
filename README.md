@@ -150,7 +150,7 @@ docker exec efomento-app composer require laravel/breeze --dev
 docker exec efomento-app php artisan migrate:fresh --seed
 docker exec efomento-app php artisan db:seed --class=PermissionSeeder
 
-# Forcar Sincronismo dos editais
+# Forcar Sincronismo dos editais (obrigatório na implantação após a migration de `use_agent_relation_institution` para classificar editais existentes; editais fora da carga permanecem sem classificação)
 docker compose exec app php artisan tinker  --execute="SyncNoticesJob::dispatch()"
 
 # Importação de dados via Google Sheets (Abertura, Formalização, Orçamento, Pagamento)
