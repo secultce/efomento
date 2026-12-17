@@ -170,17 +170,31 @@ describe('Budget', () => {
             PaymentWorkflow.validateTransferredInstallment(this.budget, this.installment);
         });
 
-        it('should prevent the financial role from editing the budget', function () {
+        it('should prevent unauthorized roles from persisting budget changes', function () {
             // Arrange
-            cy.loginByRole('financial');
-            BudgetWorkflow.openBudget(this.budget);
-            BudgetTab.validateReadOnlyControls();
+            const unauthorizedRoles = [
+                'fomentation',
+                'legal_analisys',
+                'formalization',
+                'financial',
+                'coord_monitoring',
+            ];
+            cy.loginByRole('budgetary');
+            BudgetWorkflow.openBudgetWithOpinion(this.budget);
+            BudgetWorkflow.saveInstallment(this.installment);
 
-            // Act
-            BudgetTab.attemptEditInstallmentNumber();
+            cy.wrap(unauthorizedRoles).each((role) => {
+                cy.log(role);
+                cy.loginByRole(role);
+                BudgetWorkflow.openBudget(this.budget);
+                BudgetTab.validateInstallment(this.installment);
 
-            // Assert
-            BudgetTab.validateEditRestriction();
+                // Act
+                BudgetTab.attemptInstallmentChange(2);
+
+                // Assert
+                BudgetWorkflow.verifyInstallmentAfterReload(this.installment);
+            });
         });
     });
 

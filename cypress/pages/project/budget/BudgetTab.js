@@ -41,22 +41,28 @@ class BudgetTab {
         this.validateSnackbarMessage('Orçamento salvo com sucesso!');
     }
 
-    validateReadOnlyControls() {
-        cy.get(el.noticeInstallmentNumberInput).should('be.disabled');
-        cy.get(el.budgeRightPanel).within(() => {
-            cy.contains('button', 'Salvar alterações').should('be.disabled');
-            cy.get(el.tramitButton).should('be.disabled');
+    attemptInstallmentChange(quotaNumber) {
+        cy.get(el.noticeInstallmentNumberInput).then(($input) => {
+            if (!$input.is(':disabled, [readonly]') && !$input.closest('[inert]').length) {
+                cy.wrap($input).focus();
+                cy.focused().type(`{selectall}${quotaNumber}`, { force: true });
+            }
         });
-    }
 
-    attemptEditInstallmentNumber() {
-        cy.get(el.budgeRightPanel).within(() => {
-            cy.get(el.noticeInstallmentNumberInput).closest(el.readOnlyOverlay).children().last().click();
+        // Wait for any Inertia save started by Ctrl+S before reloading.
+        cy.window().then((win) => {
+            const doc = win.document;
+            let saveFinished;
+            const onStart = () => {
+                saveFinished = new Cypress.Promise((resolve) => {
+                    doc.addEventListener('inertia:finish', () => resolve(), { once: true });
+                });
+            };
+            doc.addEventListener('inertia:start', onStart);
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 's', ctrlKey: true }));
+            doc.removeEventListener('inertia:start', onStart);
+            return saveFinished;
         });
-    }
-
-    validateEditRestriction() {
-        this.validateSnackbarMessage('Usuário não tem permissão para fazer alterações no Orçamento.');
     }
 
     prepareMissingFields({ missingOpinion, missingNumber, missingAmount }) {

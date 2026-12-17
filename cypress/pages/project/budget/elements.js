@@ -1,8 +1,6 @@
 export const elements = {
     snackbar: '[data-cy=snack-alert]',
     snackbarContent: '.v-snackbar__content',
-    readOnlyOverlay: '.cursor-not-allowed',
-    tramitButton: '[data-cy=tramit-button]',
     budgetTab: '[data-cy=budget-tab]',
     budgeRightPanel: '[data-cy=budget-right-panel]',
     processingDateCodip: '[data-cy=processing-date-codip-input] input',
