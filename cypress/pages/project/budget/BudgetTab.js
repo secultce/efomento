@@ -49,6 +49,8 @@ class BudgetTab {
             }
         });
 
+        cy.get(el.budgeRightPanel).contains('button', 'Salvar alterações').should('be.disabled');
+
         // Wait for any Inertia save started by Ctrl+S before reloading.
         cy.window().then((win) => {
             const doc = win.document;
