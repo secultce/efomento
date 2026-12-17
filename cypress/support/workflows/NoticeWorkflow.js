@@ -75,12 +75,88 @@ class NoticeWorkflow {
         Notice.verifyUpdatedDataAboutProcess(newNotice.noticeInstrumentType, newNotice.noticeManagerEmail);
     }
 
-    uploadPaymentsReportFile() {
+    uploadPaymentsReportFile(file = 'cypress/fixtures/documents/payments-report.csv') {
         this.gotToNoticePage();
-
         Notice.clickUploadPaymentsReportButton();
+        Notice.uploadPaymentsReport(file);
+    }
 
-        Notice.uploadPaymentsReport();
+    uploadModifiedPaymentReport(transform) {
+        cy.fixture('documents/payments-report.csv', 'utf8').then((csv) => {
+            const rows = csv.trimEnd().split(/\r?\n/);
+            this.uploadPaymentsReportFile({
+                contents: Cypress.Buffer.from(transform(rows).join('\n')),
+                fileName: 'report.csv',
+                mimeType: 'text/csv',
+            });
+        });
+    }
+
+    validatePaidInstallment() {
+        cy.getPaymentInstallment().then((installment) => {
+            expect(installment).to.include({
+                payment_order_number: '2026OB000025',
+                payment_amount: '30.08',
+                committed_amount: '30.08',
+                settlement_amount: '30.08',
+                amount: '30.08',
+            });
+            expect(installment.payment_date).to.match(/^2025-02-27/);
+            expect(installment.settlement_date).to.match(/^2025-02-26/);
+        });
+    }
+
+    validateRejectedPaymentReport(message) {
+        Notice.verifyPaymentMessage(message);
+        cy.getPaymentInstallment().should('include', { payment_date: null, payment_amount: null });
+    }
+
+    validateUnchangedPayment() {
+        Notice.verifyPaymentMessage('Um problema ocorreu e os dados de pagamento não foram atualizados.');
+        this.validatePaidInstallment();
+    }
+
+    validatePartialPaymentImport() {
+        this.validatePaymentReportUpload();
+        Notice.verifyPaymentMessage('1 projeto(s) foram ignorados');
+        this.validatePaidInstallment();
+    }
+
+    preparePaymentUploadCheck() {
+        this.gotToNoticePage();
+        Notice.watchPaymentFilePicker();
+    }
+
+    attemptPaymentUpload() {
+        Notice.clickPaymentUploadControl();
+    }
+
+    validatePaymentUploadBlocked() {
+        Notice.verifyPaymentUploadBlocked();
+    }
+
+    uploadReportWithoutProcessColumn() {
+        this.uploadModifiedPaymentReport(([summary, header, row]) => [
+            summary,
+            header.replace('Processo', 'Outra'),
+            row,
+        ]);
+    }
+
+    uploadReportWithUnknownNup() {
+        this.uploadModifiedPaymentReport(([summary, header, row]) => [
+            summary,
+            header,
+            row.replace('27001.501234', '99999.999999'),
+        ]);
+    }
+
+    uploadReportWithMixedProjects() {
+        this.uploadModifiedPaymentReport((rows) => [...rows, rows[2].replace('27001.501234', '27001.101234')]);
+    }
+
+    uploadReportWithLaterPayment() {
+        this.uploadModifiedPaymentReport((rows) => rows.map((row) => row.replace('27/02/2025', '28/02/2025')));
     }
 
     getInitialNoticeTotal() {
@@ -92,7 +168,7 @@ class NoticeWorkflow {
     }
 
     validatePaymentReportUpload() {
-        Notice.displaySuccessMessagePaymentReportUploaded();
+        Notice.verifyPaymentMessage('Importação concluída. 1 projeto(s) tiveram parcela(s) atualizada(s) com sucesso.');
     }
 
     validateIdentificationDataFormIsVisible() {

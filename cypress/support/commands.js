@@ -70,3 +70,13 @@ Cypress.Commands.add('loginByRole', (role) => {
 Cypress.Commands.add('resetCypressData', () => {
     return cy.exec('docker compose exec -T app php artisan cypress:reset');
 });
+
+Cypress.Commands.add('getPaymentInstallment', () => {
+    const query = String.raw`echo App\Models\Project::where("registration_id", "CYPRESS-PROJECT-PAYMENT")
+        ->firstOrFail()->budgets->installments()->get(["amount","payment_order_number","payment_amount","committed_amount","settlement_amount","payment_date","settlement_date"])->toJson();`;
+    return cy.exec(`docker compose exec -T app php artisan tinker --execute='${query}'`).then(({ stdout }) => {
+        const installments = JSON.parse(stdout);
+        expect(installments).to.have.length(1);
+        return installments[0];
+    });
+});
