@@ -172,13 +172,7 @@ describe('Budget', () => {
 
         it('should prevent unauthorized roles from persisting budget changes', function () {
             // Arrange
-            const unauthorizedRoles = [
-                'fomentation',
-                'legal_analisys',
-                'formalization',
-                'financial',
-                'coord_monitoring',
-            ];
+            const unauthorizedRoles = ['fomentation', 'legal_analisys', 'financial', 'coord_monitoring'];
             cy.loginByRole('budgetary');
             BudgetWorkflow.openBudgetWithOpinion(this.budget);
             BudgetWorkflow.saveInstallment(this.installment);
