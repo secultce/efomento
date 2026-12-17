@@ -1,6 +1,7 @@
 {
     "notice": {
         "title": "EDITAL CYPRESS - EFOMENTO",
+        "personType": "Pessoa jurídica",
         "processStatus": "Processos em andamento",
         "noticeNup": "27001123456789012",
         "instrumentType": "CONVÊNIO",
@@ -13,6 +14,7 @@
     },
     "noticeIdentificationForm": {
         "title": "EDITAL CYPRESS - PREENCHIMENTO",
+        "personType": "Pessoa física",
         "processStatus": "Processos em andamento",
         "noticeNup": "27001123456789013",
         "instrumentType": "CONVÊNIO",

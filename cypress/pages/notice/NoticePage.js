@@ -151,9 +151,13 @@ class Notice {
     }
 
     validateNoticeListAfterClearingSearch(expectedTotal, expectedRows = 10) {
-        this.getTotalNotices().should('eq', expectedTotal);
+        cy.get(el.noticeTotalCount).should('have.text', String(expectedTotal));
 
         cy.get(`${el.noticeListTable} tbody tr`).should('have.length', expectedRows);
+    }
+
+    filterByPersonType(personType) {
+        this.selectDropdownOption(el.filterPersonType, personType);
     }
 
     filterByProcessStatus(status) {
@@ -297,6 +301,14 @@ class Notice {
             .invoke('text')
             .then((text) => {
                 expect(text.trim()).to.eq(newManagerEmail);
+            });
+    }
+
+    validateNoticesByPersonType(personType) {
+        cy.get(el.noticeTableRow)
+            .should('have.length.greaterThan', 0)
+            .each(($row) => {
+                cy.wrap($row).find(el.personTypeBadge).should('contain.text', personType);
             });
     }
 
