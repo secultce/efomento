@@ -128,11 +128,13 @@ describe('Budget', () => {
             // Arrange
             cy.loginByRole('budgetary');
             BudgetWorkflow.openBudgetWithOpinion(this.budget);
+            cy.intercept('POST', '**/projetos/*/orcamento').as('createBudget');
 
             // Act
             BudgetWorkflow.saveInstallment(this.installment);
 
             // Assert
+            cy.wait('@createBudget');
             BudgetWorkflow.verifyInstallmentAfterReload(this.installment);
         });
 

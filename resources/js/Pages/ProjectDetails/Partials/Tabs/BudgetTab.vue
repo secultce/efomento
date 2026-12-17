@@ -415,6 +415,7 @@ const permissionMessage = computed(() => {
                                     >
                                         <TextField
                                             v-model="form.notice_installment_number"
+                                            :disabled="!canEditBudget"
                                             type="number"
                                             min="1"
                                             step="1"

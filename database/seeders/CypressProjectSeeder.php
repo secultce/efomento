@@ -175,9 +175,7 @@ class CypressProjectSeeder extends Seeder
             category: $category,
         );
 
-        $budgetaryProject->budgets?->installments()
-            ->where('installment_number', $budgetaryProject->current_installment_cycle)
-            ->update(['amount' => null]);
+        $budgetaryProject->budgets?->forceDelete();
 
         $this->createOpening(
             project: $budgetaryProject,

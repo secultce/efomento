@@ -42,6 +42,7 @@ class BudgetTab {
     }
 
     validateReadOnlyControls() {
+        cy.get(el.noticeInstallmentNumberInput).should('be.disabled');
         cy.get(el.budgeRightPanel).within(() => {
             cy.contains('button', 'Salvar alterações').should('be.disabled');
             cy.get(el.tramitButton).should('be.disabled');
