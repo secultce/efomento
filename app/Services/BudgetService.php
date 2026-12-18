@@ -43,6 +43,8 @@ class BudgetService implements StageValidatorInterface
     public function update(Project $project, Budget $budget, array $data): Budget
     {
         return DB::transaction(function () use ($project, $budget, $data) {
+            $project->lockOpeningForUpdate();
+
             $this->updateBudgetDataIfFirstCycle($budget, $project, $data);
             $installment = $this->upsertInstallment($budget, $project, $data);
             $this->linkBudgetAllocation($project, $installment);
