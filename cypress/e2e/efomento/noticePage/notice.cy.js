@@ -250,19 +250,116 @@ describe('Notice Page - E2E Tests', () => {
     });
 
     describe('Upload Payment Report', () => {
-        beforeEach(() => {
-            cy.resetCypressData();
-        });
+        for (const extension of ['csv', 'xlsx', 'xls']) {
+            it(`should import a valid ${extension} payments report`, function () {
+                // Arrange
+                cy.loginByRole('financial');
+                const file = `cypress/fixtures/documents/payments-report.${extension}`;
 
-        it('should upload payments report', function () {
+                // Act
+                NoticeWorkflow.uploadPaymentsReportFile(file);
+
+                // Assert
+                NoticeWorkflow.validatePaymentReportUpload();
+                NoticeWorkflow.validatePaidInstallment();
+            });
+        }
+
+        it('should reject a PDF', function () {
             // Arrange
             cy.loginByRole('financial');
+
+            // Act
+            NoticeWorkflow.uploadPaymentsReportFile('cypress/fixtures/documents/teste.pdf');
+
+            // Assert
+            NoticeWorkflow.validateRejectedPaymentReport(
+                'O campo arquivo deve conter um arquivo do tipo: xlsx, xls, csv.'
+            );
+        });
+
+        it('should reject a report without data rows', function () {
+            // Arrange
+            cy.loginByRole('financial');
+
+            // Act
+            NoticeWorkflow.uploadPaymentsReportFile('cypress/fixtures/documents/payments-report-empty.xlsx');
+
+            // Assert
+            NoticeWorkflow.validateRejectedPaymentReport('A planilha enviada está vazia.');
+        });
+
+        it('should reject a report without the Processo column', function () {
+            // Arrange
+            cy.loginByRole('financial');
+
+            // Act
+            NoticeWorkflow.uploadReportWithoutProcessColumn();
+
+            // Assert
+            NoticeWorkflow.validateRejectedPaymentReport('Spreadsheet is missing required columns: processo');
+        });
+
+        it('should report an unknown NUP', function () {
+            // Arrange
+            cy.loginByRole('financial');
+
+            // Act
+            NoticeWorkflow.uploadReportWithUnknownNup();
+
+            // Assert
+            NoticeWorkflow.validateRejectedPaymentReport(
+                'Um problema ocorreu e os dados de pagamento não foram atualizados.'
+            );
+        });
+
+        it('should import the matching payment and report the project without a budget', function () {
+            // Arrange
+            cy.loginByRole('financial');
+
+            // Act
+            NoticeWorkflow.uploadReportWithMixedProjects();
+
+            // Assert
+            NoticeWorkflow.validatePartialPaymentImport();
+        });
+
+        it('should leave a paid installment unchanged on reimport', function () {
+            // Arrange
+            cy.loginByRole('financial');
+            NoticeWorkflow.uploadPaymentsReportFile();
+            NoticeWorkflow.validatePaymentReportUpload();
 
             // Act
             NoticeWorkflow.uploadPaymentsReportFile();
 
             // Assert
+            NoticeWorkflow.validateUnchangedPayment();
+        });
+
+        it('should reject another payment when there are no pending installments', function () {
+            // Arrange
+            cy.loginByRole('financial');
+            NoticeWorkflow.uploadPaymentsReportFile();
             NoticeWorkflow.validatePaymentReportUpload();
+
+            // Act
+            NoticeWorkflow.uploadReportWithLaterPayment();
+
+            // Assert
+            NoticeWorkflow.validateUnchangedPayment();
+        });
+
+        it('should block uploads for users without payment permission', function () {
+            // Arrange
+            cy.loginByRole('fomentation');
+            NoticeWorkflow.preparePaymentUploadCheck();
+
+            // Act
+            NoticeWorkflow.attemptPaymentUpload();
+
+            // Assert
+            NoticeWorkflow.validatePaymentUploadBlocked();
         });
     });
 });
