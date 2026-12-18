@@ -11,6 +11,7 @@ export const elements = {
     noticeTotalCount: '[data-cy=notice-total-count]',
     noticeListTable: '[data-cy=table-notice-list]',
     noticeTableRow: '[data-cy=table-notice-list] tbody tr',
+    personTypeBadge: '[data-cy=notice-person-type-notices-list]',
     noticeNupNoticesList: '[data-cy=notice-nup-notices-list]',
     noticeTitleNoticesList: '[data-cy=notice-title-notices-list]',
     instrumentTypeNoticesList: '[data-cy=instrument-type-notices-list]',
@@ -18,6 +19,7 @@ export const elements = {
 
     // Search and filters
     findSpecificNoticeInput: '[data-cy=find-specific-notice]',
+    filterPersonType: '[data-cy=filter-notice-by-person-type-notices-list]',
     filterProcessStatusSelect: '[data-cy=filter-notice-by-status-process]',
     filterInstrumentTypeSelect: '[data-cy=filter-notice-by-instrument-type-notices-list]',
 
