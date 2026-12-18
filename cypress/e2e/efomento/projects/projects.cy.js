@@ -51,6 +51,7 @@ describe('Project Page', () => {
     describe('Filter Functionality', () => {
         beforeEach(function () {
             cy.fixture('openingTramit').as('openingTramit');
+            cy.fixture('formalizationTramit').as('formalizationTramit');
             ProjectWorkflow.accessProjectListByNotice(this.notice.notice);
             Project.validateOpeningActionsAbsent();
             Project.getListedProjectNups().as('unfilteredNups', { type: 'static' });
@@ -88,7 +89,10 @@ describe('Project Page', () => {
 
         it('should filter projects in Formalization Phase', function () {
             // Arrange
-            const expectedNups = [this.project.formalization.nup];
+            const expectedNups = [
+                this.project.formalization.nup,
+                ...Object.values(this.formalizationTramit).map(({ nup }) => nup),
+            ];
             const phase = PHASES.FORMALIZATION;
 
             // Act

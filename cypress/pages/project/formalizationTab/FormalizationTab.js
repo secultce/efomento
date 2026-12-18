@@ -1,4 +1,4 @@
-import { elements as el } from './elements';
+import { elements as el } from './elements.js';
 
 class FormalizationTab {
     goToFormalizationTab() {
@@ -17,8 +17,32 @@ class FormalizationTab {
         cy.contains('.v-list-item', valueStr).should('be.visible').click();
     }
 
-    fillRequiredFields(reportStatusSelected, termNumber, deliberationOption) {
-        cy.get(el.asjurFinalisticProcessingDate).type('01/01/2023');
+    verifyTermNumber(termNumber) {
+        cy.get(el.termNumberInput).find('input').should('be.visible').and('have.value', termNumber);
+    }
+
+    verifySaccNumber(saccNumber) {
+        cy.get(el.saccNumberInput).find('input').should('be.visible').and('have.value', saccNumber);
+    }
+
+    verifySaccNumberRequiredError() {
+        cy.get(el.saccNumberInput).parent().contains('Preencha este campo').should('be.visible');
+    }
+
+    fillRequiredFields() {
+        cy.get(el.signedByOfficeAtInput).find('input').should('be.visible').type('2023-03-10');
+
+        cy.get(el.saccNumberInput).find('input').should('be.visible').type('123456');
+
+        cy.get(el.officialGazettePublishedAtInput).find('input').should('be.visible').type('2023-03-10');
+
+        cy.get(el.instrumentValidityStartAtInput).find('input').should('be.visible').type('2023-03-10');
+
+        cy.get(el.instrumentValidityEndAtInput).find('input').should('be.visible').type('2023-03-10');
+    }
+
+    fillAllFields(reportStatusSelected, termNumber, deliberationOption) {
+        cy.get(el.asjurFinalisticProcessingDate).should('be.visible').type('01/01/2023');
 
         cy.get(el.asjurProcessReceivedDate).type('10/03/2023');
 
@@ -52,29 +76,19 @@ class FormalizationTab {
 
         cy.get(el.instrumentValidityStartAtInput).should('be.visible').type('10/03/2023');
 
-        cy.get(el.instrumentValidityEndAtInput).type('10/03/2023');
+        cy.get(el.instrumentValidityEndAtInput).should('be.visible').type('10/03/2023');
 
         cy.get(el.legalOpinionDateInput).should('be.visible').type('10/03/2023');
-
-        cy.get(el.tramitButton).should('be.visible').click();
     }
 
-    displayRequiredFieldsMessageError() {
+    verifyRequiredFieldsError() {
         cy.get(el.snackbarAlert, { timeout: 5000 })
             .should('exist')
             .and('contain.text', 'Preencha e salve todos os campos obrigatórios em destaque antes de tramitar.');
     }
 
-    clickTramitDisable() {
-        cy.get(el.tramitContainer).should('be.visible').click();
-    }
-
-    clickTramimtButton() {
-        cy.get(el.tramitButton).click();
-    }
-
-    displayReturnSuccessMessage() {
-        cy.get(el.returnProcessSuccessMessage, { timeout: 5000 }).contains('Processo devolvido com sucesso!');
+    clickTramitButton() {
+        cy.get(el.tramitButton).should('be.visible').click();
     }
 }
 

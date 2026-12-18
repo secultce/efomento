@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\CategoryType;
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
 use App\Enums\OpeningStatus;
@@ -35,7 +36,10 @@ class CypressOpeningTramitSeeder extends Seeder
 
         $notice = Notice::where('nup', '27001123456789012')->firstOrFail();
         $user = User::where('email', 'lara.pimentel@secult.ce.gov.br')->firstOrFail();
-        $category = Category::factory()->create();
+        $category = Category::restoreOrCreate([
+            'name' => 'Projetos Cypress',
+            'type' => CategoryType::PROJETO,
+        ]);
 
         $bank = Bank::firstOrCreate(
             ['code' => '001'],

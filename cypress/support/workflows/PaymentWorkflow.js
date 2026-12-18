@@ -18,6 +18,11 @@ class PaymentWorkflow {
         PaymentTab.validatePage();
     }
 
+    validateTransferredInstallment(context, installment) {
+        this.accessPaymentTab(context);
+        PaymentTab.validateInstallment(installment);
+    }
+
     createPaymentOrder({ notice, project, phase }) {
         DocumentWorkflow.create({
             notice,

@@ -20,7 +20,7 @@ const isOpen = computed({
 
 <template>
     <v-dialog v-model="isOpen" width="1200" max-width="calc(100vw - 32px)">
-        <v-card class="rounded-lg pa-4">
+        <v-card class="rounded-lg pa-4" data-cy="budget-allocation-import-dialog">
             <v-card-title class="font-weight-bold !text-lg"> Informações da vinculação orçamentária </v-card-title>
 
             <v-card-text>

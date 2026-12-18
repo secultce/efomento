@@ -47,7 +47,7 @@ class CypressNoticeSeeder extends Seeder
                     'installments' => 3,
                 ]);
             } else {
-                Notice::create([
+                $notice = Notice::create([
                     'external_id' => 'cypress-notice-efomento',
                     'nup' => '27001123456789012',
                     'name' => 'EDITAL CYPRESS - EFOMENTO',
@@ -59,6 +59,8 @@ class CypressNoticeSeeder extends Seeder
                 ]);
             }
         }
+
+        $notice->budgetAllocations()->delete();
 
         $notice = Notice::withTrashed()
             ->where('external_id', 'cypress-notice-identification-form')

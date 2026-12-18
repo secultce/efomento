@@ -3,13 +3,12 @@ export const elements = {
     documentEvaluationList: '[data-cy=document-evaluation-list]',
     documentEvaluationItem: '[data-cy="document-evaluation-item"]',
     documentEvaluationStatus: '[data-cy="document-evaluation-status"]',
-    legalAnalysysRightPanel: '[data-cy=legal-analysis-right-panel]',
-    successAlert: '.v-snackbar',
-};
-
-// Constantes de timeout para melhor manutenibilidade
-export const TIMEOUTS = {
-    DEFAULT: 5000,
-    LONG: 8000,
-    SEARCH: 3000,
+    legalAnalysisRightPanel: '[data-cy=legal-analysis-right-panel]',
+    documentStatusOverlay: '.v-overlay__content',
+    documentStatusOption: '.v-list-item',
+    documentTitle: '[title]',
+    documentStatusInput: 'input',
+    documentSelectedStatus: '.v-select__selection-text',
+    activeDocumentStatusOverlay: '.v-overlay--active .v-overlay__content',
+    tramitButton: '[data-cy="tramit-button"]',
 };

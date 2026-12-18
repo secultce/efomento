@@ -19,7 +19,6 @@ class NoticeUpdateRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'nup.unique' => 'Este número de processo mãe já está em uso.',
             'budget_allocation_nup.unique' => 'Este número de processo de dotação orçamentária já está em uso.',
 
             'total_notice_amount.numeric' => 'O valor total do edital deve ser um número válido.',
@@ -33,11 +32,7 @@ class NoticeUpdateRequest extends FormRequest
         $notice = $this->route('notice');
 
         return [
-            'nup' => [
-                'sometimes',
-                'string',
-                Rule::unique('notices', 'nup')->ignore($notice->id),
-            ],
+            'nup' => ['sometimes', 'string'],
 
             'instrument_type' => [
                 'required',

@@ -16,7 +16,7 @@ class NoticeStoreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'nup' => 'required|string|unique:notices,nup',
+            'nup' => 'required|string',
             'name' => 'required|string',
             'notice_url' => 'nullable|string',
             'external_id' => 'nullable|string',

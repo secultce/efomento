@@ -1,34 +1,19 @@
-import '../commands.js';
-// import Project from '../../pages/project/ProjectPage.js';
-import TramitProcess from '../../pages/project/processTramit/ProcessTramit.js';
-import LegalAnalisysTab from '../../pages/project/legalAnalysisTab/LegalAnalysisTab.js';
-import ProcessReturn from '../../pages/project/returnProcess/ReturnProcess.js';
+import LegalAnalysisTab from '../../pages/project/legalAnalysisTab/LegalAnalysisTab.js';
+import ReturnProcess from '../../pages/project/returnProcess/ReturnProcess.js';
 import ProjectWorkflow from './ProjectWorkflow.js';
 
-class LegalAnalisysWorkflow {
+class LegalAnalysisWorkflow {
     accessLegalAnalysisTab({ notice, project }) {
-        ProjectWorkflow.accessProjectByNup({
-            notice,
-            project,
-        });
-
-        LegalAnalisysTab.goToLegalAnalisysTab();
-
-        LegalAnalisysTab.validatePage();
+        ProjectWorkflow.accessProjectDetails({ notice, project });
+        LegalAnalysisTab.goToLegalAnalysisTab();
     }
 
-    tramitProcessToFormalizationPhase({ notice, project, fileStatus }) {
-        this.accessLegalAnalysisTab({ notice, project });
-
-        LegalAnalisysTab.selectFileStatus(fileStatus);
-        TramitProcess.tramit();
-    }
-
-    returnProcessToOpeningPhase({ role, notice, project, documentType }) {
-        this.accessLegalAnalysisTab({ role, notice, project });
-
-        ProcessReturn.retunProcesss(documentType);
+    returnProcessToOpeningPhase(reason) {
+        ReturnProcess.clickReturnProcessButton();
+        ReturnProcess.fillReturnMotive(reason);
+        ReturnProcess.clickSentReturnButton();
+        ReturnProcess.displayModalConfirmReturn();
     }
 }
 
-export default new LegalAnalisysWorkflow();
+export default new LegalAnalysisWorkflow();

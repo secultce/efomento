@@ -110,7 +110,7 @@ class UpdateValidationTest extends TestCase
             ->assertSessionHasNoErrors();
     }
 
-    public function test_nup_must_be_unique(): void
+    public function test_nup_can_be_shared_between_notices(): void
     {
         $existing = Notice::factory()->create([
             'nup' => '12345.678901/2024-01',
@@ -126,7 +126,9 @@ class UpdateValidationTest extends TestCase
                 'nup' => $existing->nup,
                 'instrument_type' => $notice->instrument_type,
             ])
-            ->assertSessionHasErrors('nup');
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($existing->nup, $notice->fresh()->nup);
     }
 
     public function test_monitoring_report_request_deadline_can_be_updated(): void

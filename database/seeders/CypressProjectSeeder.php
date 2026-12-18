@@ -2,12 +2,17 @@
 
 namespace Database\Seeders;
 
+use App\Enums\CategoryType;
+use App\Enums\DocumentPhase;
+use App\Enums\DocumentStatus;
+use App\Enums\DocumentType;
 use App\Enums\OpeningStatus;
 use App\Enums\ProjectStageSlug;
 use App\Enums\ProjectStageStatus;
 use App\Models\Agent;
 use App\Models\Budget;
 use App\Models\Category;
+use App\Models\Document;
 use App\Models\File;
 use App\Models\Notice;
 use App\Models\Opening;
@@ -35,9 +40,10 @@ class CypressProjectSeeder extends Seeder
             'lara.pimentel@secult.ce.gov.br'
         )->firstOrFail();
 
-        $agent = Agent::factory()->create();
-
-        $category = Category::factory()->create();
+        $category = Category::restoreOrCreate([
+            'name' => 'Projetos Cypress',
+            'type' => CategoryType::PROJETO,
+        ]);
 
         /*
          * Project used by tests that start in the Opening phase.
@@ -63,6 +69,27 @@ class CypressProjectSeeder extends Seeder
         );
 
         $opening->supervisors()->delete();
+        $opening->update(['bank_id' => null]);
+
+        $openingProject->registrationPhases()->updateOrCreate(
+            ['registration_id' => 1],
+            [
+                'phase_order' => 1,
+                'is_first' => true,
+                'status' => 10,
+                'data' => ['opportunity' => ['name' => 'Inscrição inicial Cypress']],
+            ]
+        );
+
+        $openingProject->registrationPhases()->updateOrCreate(
+            ['registration_id' => 2],
+            [
+                'phase_order' => 2,
+                'is_first' => false,
+                'status' => 10,
+                'data' => ['opportunity' => ['name' => 'Inscrição complementar Cypress']],
+            ]
+        );
 
         $this->setProjectStage(
             project: $openingProject,
@@ -101,6 +128,8 @@ class CypressProjectSeeder extends Seeder
             project: $legalAnalysisProject,
         );
 
+        $legalAnalysisProject->legalAnalysis?->files()->delete();
+
         /*
          * Project used by tests that start in the Formalization phase.
          */
@@ -133,6 +162,16 @@ class CypressProjectSeeder extends Seeder
             project: $formalizationProject,
         );
 
+        $formalizationTramit = json_decode(
+            file_get_contents(base_path('cypress/fixtures/formalizationTramit.json')),
+            true,
+            flags: JSON_THROW_ON_ERROR
+        );
+
+        foreach ($formalizationTramit as $scenario) {
+            $this->seedFormalizationTramitProject($scenario, $notice, $user, $category);
+        }
+
         /*
          * Project used by tests that start in the Budgetary phase.
          */
@@ -149,6 +188,8 @@ class CypressProjectSeeder extends Seeder
             agent: $budgetaryAgent,
             category: $category,
         );
+
+        $budgetaryProject->budgets?->forceDelete();
 
         $this->createOpening(
             project: $budgetaryProject,
@@ -226,6 +267,57 @@ class CypressProjectSeeder extends Seeder
             project: $monitoringProject,
             currentStage: ProjectStageSlug::MONITORAMENTO,
         );
+    }
+
+    private function seedFormalizationTramitProject(array $scenario, Notice $notice, User $user, Category $category): void
+    {
+        $project = $this->createProject(
+            registrationId: $scenario['registrationId'],
+            number: $scenario['number'],
+            title: $scenario['title'],
+            notice: $notice,
+            user: $user,
+            agent: Agent::factory()->create(),
+            category: $category,
+        );
+
+        $this->createOpening($project, $user, $scenario['nup']);
+        $this->setProjectStage($project, ProjectStageSlug::FORMALIZACAO);
+
+        $formalization = $project->formalizations()->withTrashed()->updateOrCreate([], [
+            'term_number' => $scenario['termNumber'],
+            'signed_by_office_at' => null,
+            'sacc_number' => null,
+            'official_gazette_published_at' => null,
+            'validity_start_at' => null,
+            'validity_end_at' => null,
+            ...($scenario['fields'] ?? []),
+            'created_by' => $user->id,
+        ]);
+
+        if ($formalization->trashed()) {
+            $formalization->restore();
+        }
+
+        Document::withTrashed()
+            ->where('project_id', $project->id)
+            ->where('phase', DocumentPhase::FORMALIZATION)
+            ->forceDelete();
+
+        foreach (DocumentType::requiredForFormalizationAdvance() as $type) {
+            if ($type->value === ($scenario['missingDocument'] ?? null)) {
+                continue;
+            }
+
+            $project->documents()->create([
+                'notice_id' => $notice->id,
+                'type' => $type,
+                'phase' => DocumentPhase::FORMALIZATION,
+                'body' => '<p>Documento de teste para tramitação da Formalização.</p>',
+                'status' => DocumentStatus::DRAFT,
+                'created_by' => $user->id,
+            ]);
+        }
     }
 
     private function createProject(

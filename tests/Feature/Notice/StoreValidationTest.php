@@ -39,7 +39,7 @@ class StoreValidationTest extends TestCase
 
     // ─── Unicidade ──────────────────────────────────────────────────────────────
 
-    public function test_nup_must_be_unique_on_store(): void
+    public function test_duplicate_nup_can_be_stored(): void
     {
         Notice::factory()->create(['nup' => '12345.678901/2024-01']);
 
@@ -48,7 +48,9 @@ class StoreValidationTest extends TestCase
                 'nup' => '12345.678901/2024-01',
                 'name' => 'Outro Edital',
             ])
-            ->assertSessionHasErrors('nup');
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, Notice::where('nup', '12345.678901/2024-01')->count());
     }
 
     public function test_different_nup_can_be_stored(): void
