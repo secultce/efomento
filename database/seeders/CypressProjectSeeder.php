@@ -189,6 +189,8 @@ class CypressProjectSeeder extends Seeder
             category: $category,
         );
 
+        $budgetaryProject->budgets?->forceDelete();
+
         $this->createOpening(
             project: $budgetaryProject,
             user: $user,

@@ -343,6 +343,7 @@ const permissionMessage = computed(() => {
                                 <div v-if="budgetOpinionDocument" class="grid grid-cols-2 gap-4">
                                     <FormField label="Despacho orçamentário" required>
                                         <div
+                                            data-cy="budget-opinion-document"
                                             class="d-flex items-center justify-between border rounded-lg px-4 py-2 mt-2"
                                         >
                                             <span class="text-sm text-[#3b3b3c] font-medium truncate">
