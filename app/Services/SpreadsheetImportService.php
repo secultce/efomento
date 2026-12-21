@@ -188,12 +188,8 @@ class SpreadsheetImportService
     }
 
     /**
-     * Resolve o usuário Fiscal pela coluna "FISCAL". Prioriza identificadores
-     * estáveis (CPF, depois matrícula) para evitar que dois fiscais com o
-     * mesmo nome sejam confundidos; "name" é só o último fallback.
-     * Cria o usuário (sem acesso ativo além da role monitoring) se não existir,
-     * com um e-mail sintético sob domínio reservado/não roteável, já que a
-     * planilha não traz e-mail do fiscal.
+     * Identifica o fiscal por CPF ou matrícula. O nome serve apenas para o cadastro.
+     * Retorna false para preservar o vínculo atual e null quando a coluna FISCAL está vazia.
      */
     private function resolveSupervisor(array $row): User|false|null
     {
@@ -210,38 +206,34 @@ class SpreadsheetImportService
 
         $registrationNumber = trim((string) ($row['MATRICULA DO FISCAL'] ?? '')) ?: null;
 
-        // Quando a planilha traz um identificador estável, ele é a única fonte de
-        // verdade (não cai para "name" mesmo sem achar match) — dois fiscais
-        // podem ter o mesmo nome, e reaproveitar por coincidência de nome
-        // atribuiria o processo ao fiscal errado.
         if ($cpf === null && $registrationNumber === null) {
-            $user = User::where('name', $name)->first();
-        } else {
-            $user = null;
-            if ($cpf !== null) {
-                $maskedCpf = preg_replace('/^(\d{3})(\d{3})(\d{3})(\d{2})$/', '$1.$2.$3-$4', $cpf);
-                $user = User::whereIn('cpf', [$cpf, $maskedCpf])
-                    ->orderByRaw('CASE WHEN cpf = ? THEN 0 ELSE 1 END', [$cpf])
-                    ->first();
-            }
+            return false;
+        }
 
-            if (! $user && $registrationNumber !== null) {
-                $user = User::where('registration_number', $registrationNumber)
-                    ->lockForUpdate()
-                    ->first();
+        $user = null;
+        if ($cpf !== null) {
+            $maskedCpf = preg_replace('/^(\d{3})(\d{3})(\d{3})(\d{2})$/', '$1.$2.$3-$4', $cpf);
+            $user = User::whereIn('cpf', [$cpf, $maskedCpf])
+                ->orderByRaw('CASE WHEN cpf = ? THEN 0 ELSE 1 END', [$cpf])
+                ->first();
+        }
 
-                if ($user && $cpf !== null && DocumentNumber::normalize($user->cpf) !== $cpf) {
-                    if ($user->cpf !== null) {
-                        Log::warning('spreadsheet.import.supervisor_registration_conflict', [
-                            'registration_id' => $this->extractRegistrationId(trim((string) ($row['LINK FICHA DE INSCRIÇÃO'] ?? ''))),
-                        ]);
+        if (! $user && $registrationNumber !== null) {
+            $user = User::where('registration_number', $registrationNumber)
+                ->lockForUpdate()
+                ->first();
 
-                        return false;
-                    }
+            if ($user && $cpf !== null && DocumentNumber::normalize($user->cpf) !== $cpf) {
+                if ($user->cpf !== null) {
+                    Log::warning('spreadsheet.import.supervisor_registration_conflict', [
+                        'registration_id' => $this->extractRegistrationId(trim((string) ($row['LINK FICHA DE INSCRIÇÃO'] ?? ''))),
+                    ]);
 
-                    $user->cpf = $cpf;
-                    $user->save();
+                    return false;
                 }
+
+                $user->cpf = $cpf;
+                $user->save();
             }
         }
 

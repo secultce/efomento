@@ -36,7 +36,7 @@ class DocumentNumber
 
         $value = trim($value);
         if (! ctype_digit($value)
-            && ! preg_match('/^\d{3}\.\d{3}\.\d{3}-\d{2}$/D', $value)
+            && ! preg_match('/^(?:\d{9}|\d{3}[. ]\d{3}[. ]\d{3})[- ]?\d{2}$/D', $value)
             && ! preg_match('~^\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}$~D', $value)) {
             return null;
         }

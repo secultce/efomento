@@ -457,13 +457,56 @@ class SpreadsheetSyncTest extends TestCase
         $this->assertSame('52998224725', $fiscal->fresh()->cpf);
     }
 
-    public function test_supervisor_without_identifiers_is_resolved_by_name(): void
+    #[DataProvider('partiallyFormattedCpfs')]
+    public function test_partial_cpf_mask_takes_precedence_over_name(string $cpf): void
     {
-        $fiscal = User::factory()->create(['name' => 'Fiscal da Planilha', 'cpf' => null, 'registration_number' => null]);
+        User::factory()->create(['name' => 'Fiscal da Planilha', 'cpf' => '52998224725']);
+        $fiscal = User::factory()->create(['name' => 'Fiscal cadastrado', 'cpf' => '11144477735']);
 
-        $project = $this->importSupervisorRow([]);
+        $project = $this->importSupervisorRow(['CPF FISCAL' => $cpf]);
 
         $this->assertSame($fiscal->id, $this->supervisorIdOf($project));
+    }
+
+    public static function partiallyFormattedCpfs(): array
+    {
+        return [['111444777-35'], ['111.444.77735'], ['111 444 777 35']];
+    }
+
+    public function test_invalid_cpf_without_registration_never_links_by_name_or_replaces_a_supervisor(): void
+    {
+        User::factory()->create(['name' => 'Fiscal da Planilha', 'cpf' => '52998224725']);
+        $current = User::factory()->create(['cpf' => '11144477735']);
+        $project = $this->importSupervisorRow(['CPF FISCAL' => $current->cpf]);
+
+        $this->importSupervisorRow(['CPF FISCAL' => '-52998224725']);
+        $newProject = $this->importSupervisorRow(['CPF FISCAL' => '5299822472.5'], '654321');
+
+        $this->assertSame($current->id, $this->supervisorIdOf($project));
+        $this->assertNull($this->supervisorIdOf($newProject));
+    }
+
+    public function test_name_only_never_links_a_matching_user_or_replaces_the_current_supervisor(): void
+    {
+        User::factory()->create(['name' => 'Fiscal da Planilha', 'cpf' => null, 'registration_number' => null]);
+        $current = User::factory()->create(['cpf' => '11144477735']);
+        $project = $this->importSupervisorRow(['CPF FISCAL' => $current->cpf]);
+
+        $this->importSupervisorRow([]);
+        $newProject = $this->importSupervisorRow([], '654321');
+
+        $this->assertSame($current->id, $this->supervisorIdOf($project));
+        $this->assertNull($this->supervisorIdOf($newProject));
+    }
+
+    public function test_name_only_does_not_create_a_supervisor_on_repeated_imports(): void
+    {
+        Role::findOrCreate(\App\Enums\Role::MONITORING->value, 'web');
+        $project = $this->importSupervisorRow([]);
+        $this->importSupervisorRow([]);
+
+        $this->assertNull($this->supervisorIdOf($project));
+        $this->assertDatabaseMissing('users', ['name' => 'Fiscal da Planilha']);
     }
 
     public function test_formalization_sync_includes_disqualified_and_withdrawn_rows(): void
