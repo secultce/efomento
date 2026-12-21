@@ -7,6 +7,7 @@ use App\Models\Agent;
 use App\Models\Collective;
 use App\Models\ProfileSnapshot;
 use App\Models\Project;
+use App\Services\CollectiveBackfillService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -56,7 +57,7 @@ class BackfillCollectivesCommandTest extends TestCase
         return $project;
     }
 
-    public function test_cenario_a_converte_vincula_e_remove_agente_cnpj(): void
+    public function test_scenario_a_converts_links_and_removes_cnpj_agent(): void
     {
         $cnpjAgent = $this->cnpjAgent();
         $individual = $this->individualAgent();
@@ -77,7 +78,7 @@ class BackfillCollectivesCommandTest extends TestCase
         $this->assertDatabaseMissing('profile_snapshots', ['object_type' => 'agent', 'object_id' => $cnpjAgent->id]);
     }
 
-    public function test_cenario_b_define_collective_id_e_mantem_agente(): void
+    public function test_scenario_b_sets_collective_id_and_keeps_agent(): void
     {
         $cnpjAgent = $this->cnpjAgent();
         $project = $this->projectWithCnpjSnapshot($cnpjAgent);
@@ -90,7 +91,7 @@ class BackfillCollectivesCommandTest extends TestCase
         $this->assertNotSoftDeleted('agents', ['id' => $cnpjAgent->id]);
     }
 
-    public function test_dry_run_nao_grava_nada(): void
+    public function test_dry_run_writes_nothing(): void
     {
         $cnpjAgent = $this->cnpjAgent();
         $individual = $this->individualAgent();
@@ -104,7 +105,7 @@ class BackfillCollectivesCommandTest extends TestCase
         $this->assertDatabaseHas('profile_snapshots', ['object_type' => 'agent', 'object_id' => $cnpjAgent->id]);
     }
 
-    public function test_segunda_execucao_e_idempotente(): void
+    public function test_second_run_is_idempotent(): void
     {
         $this->cnpjAgent();
         $individual = $this->individualAgent();
@@ -126,7 +127,7 @@ class BackfillCollectivesCommandTest extends TestCase
         $this->assertSame($pivots, DB::table('agent_collective')->count());
     }
 
-    public function test_agentes_com_mesmo_cnpj_convergem_para_um_coletivo(): void
+    public function test_agents_with_same_cnpj_converge_to_one_collective(): void
     {
         $first = $this->cnpjAgent();
         $second = $this->cnpjAgent();
@@ -142,5 +143,75 @@ class BackfillCollectivesCommandTest extends TestCase
         $this->assertSame($collectiveId, $projectB->fresh()->collective_id);
         $this->assertSoftDeleted('agents', ['id' => $first->id]);
         $this->assertNotSoftDeleted('agents', ['id' => $second->id]);
+    }
+
+    public function test_new_collective_latest_snapshot_keeps_the_migrated_contact_data(): void
+    {
+        $cnpjAgent = $this->cnpjAgent();
+        $cnpjAgent->latestSnapshot->update(['phone' => '85999990000', 'email' => 'migrado@instituto.test']);
+        $this->projectWithCnpjSnapshot($this->individualAgent());
+
+        $this->artisan('app:backfill-collectives')->assertSuccessful();
+
+        $latest = Collective::firstOrFail()->latestSnapshot;
+        $this->assertSame(self::CNPJ, $latest->cpf_cnpj);
+        $this->assertSame('85999990000', $latest->phone);
+        $this->assertSame('migrado@instituto.test', $latest->email);
+    }
+
+    public function test_project_already_linked_to_another_collective_keeps_its_link(): void
+    {
+        $this->cnpjAgent();
+        $other = Collective::factory()->create();
+        $project = $this->projectWithCnpjSnapshot($this->individualAgent());
+        $project->update(['collective_id' => $other->id]);
+
+        $this->artisan('app:backfill-collectives')->assertSuccessful();
+
+        $this->assertSame($other->id, $project->fresh()->collective_id);
+    }
+
+    public function test_project_is_matched_by_its_current_cnpj_not_by_a_historical_one(): void
+    {
+        $this->cnpjAgent();
+        $project = $this->projectWithCnpjSnapshot($this->individualAgent());
+        ProfileSnapshot::factory()->forProject()->create([
+            'object_id' => $project->id,
+            'cpf_cnpj' => '99888777000166',
+            'recorded_at' => now()->addMinute(),
+        ]);
+
+        $this->artisan('app:backfill-collectives')->assertSuccessful();
+
+        $this->assertNull($project->fresh()->collective_id);
+    }
+
+    public function test_summary_counts_distinct_projects_when_agents_share_a_cnpj(): void
+    {
+        $this->cnpjAgent();
+        $this->cnpjAgent();
+        $this->projectWithCnpjSnapshot($this->individualAgent());
+        $this->projectWithCnpjSnapshot($this->cnpjAgent());
+
+        $summary = app(CollectiveBackfillService::class)->run(true);
+
+        $this->assertSame(1, $summary['linked']);
+        $this->assertSame(1, $summary['pending']);
+    }
+
+    public function test_moving_snapshots_does_not_duplicate_copies_left_by_a_previous_run(): void
+    {
+        $cnpjAgent = $this->cnpjAgent();
+        $project = $this->projectWithCnpjSnapshot($cnpjAgent);
+
+        $this->artisan('app:backfill-collectives')->assertSuccessful();
+        $collective = Collective::firstOrFail();
+        $copies = $collective->profileSnapshots()->count();
+
+        $project->update(['agent_id' => $this->individualAgent()->id]);
+        $this->artisan('app:backfill-collectives')->assertSuccessful();
+
+        $this->assertSame($copies, $collective->profileSnapshots()->count());
+        $this->assertSoftDeleted('agents', ['id' => $cnpjAgent->id]);
     }
 }

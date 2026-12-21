@@ -23,7 +23,7 @@ class CollectiveServiceTest extends TestCase
         $this->service = app(CollectiveService::class);
     }
 
-    public function test_cria_coletivo_por_cnpj_e_encontra_na_segunda_chamada(): void
+    public function test_creates_collective_by_cnpj_and_finds_it_on_second_call(): void
     {
         $first = $this->service->updateOrCreateByDocument('11.222.333/0001-81', 'Instituto Exemplo');
         $second = $this->service->updateOrCreateByDocument(self::CNPJ, 'Instituto Exemplo Ltda');
@@ -38,7 +38,7 @@ class CollectiveServiceTest extends TestCase
         ]);
     }
 
-    public function test_recusa_cpf_e_documento_invalido(): void
+    public function test_rejects_cpf_and_invalid_document(): void
     {
         $this->assertNull($this->service->updateOrCreateByDocument('52998224725', 'Pessoa'));
         $this->assertNull($this->service->updateOrCreateByDocument('123', 'Pessoa'));
@@ -46,7 +46,7 @@ class CollectiveServiceTest extends TestCase
         $this->assertSame(0, Collective::count());
     }
 
-    public function test_nome_vazio_nao_sobrescreve_nome_existente(): void
+    public function test_empty_name_does_not_overwrite_existing_name(): void
     {
         $collective = $this->service->updateOrCreateByDocument(self::CNPJ, 'Instituto Exemplo');
         $this->service->updateOrCreateByDocument(self::CNPJ, '   ');
@@ -54,7 +54,7 @@ class CollectiveServiceTest extends TestCase
         $this->assertSame('Instituto Exemplo', $collective->fresh()->name);
     }
 
-    public function test_external_id_e_a_identidade_principal(): void
+    public function test_external_id_is_the_main_identity(): void
     {
         $first = $this->service->updateOrCreateByExternalId(777, self::CNPJ, 'Instituto Exemplo');
         $second = $this->service->updateOrCreateByExternalId(777, null, 'Instituto Renomeado');
@@ -64,7 +64,7 @@ class CollectiveServiceTest extends TestCase
         $this->assertSame(1, Collective::count());
     }
 
-    public function test_coletivo_criado_pela_planilha_recebe_external_id_depois(): void
+    public function test_collective_created_by_spreadsheet_gets_external_id_later(): void
     {
         $fromSheet = $this->service->updateOrCreateByDocument(self::CNPJ, 'Instituto Exemplo');
         $fromMapas = $this->service->updateOrCreateByExternalId(777, self::CNPJ, 'Instituto Exemplo');
@@ -74,7 +74,7 @@ class CollectiveServiceTest extends TestCase
         $this->assertSame(1, Collective::count());
     }
 
-    public function test_relacionamento_n_para_n_e_idempotente(): void
+    public function test_many_to_many_relation_is_idempotent(): void
     {
         $collectiveA = Collective::factory()->create();
         $collectiveB = Collective::factory()->create();
@@ -92,7 +92,7 @@ class CollectiveServiceTest extends TestCase
         $this->assertDatabaseCount('agent_collective', 3);
     }
 
-    public function test_agent_service_nao_cria_agente_para_cnpj(): void
+    public function test_agent_service_does_not_create_agent_for_cnpj(): void
     {
         $this->assertNull(app(AgentService::class)->updateOrCreatedByDocument(self::CNPJ, 'Instituto Exemplo'));
         $this->assertSame(0, Agent::count());

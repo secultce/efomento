@@ -266,4 +266,48 @@ class SyncRegistrationDetailsCollectiveTest extends TestCase
         $this->assertSame(Collective::sole()->id, $project->collective_id);
         $this->assertSame(1, Agent::count());
     }
+
+    public function test_sync_without_cnpj_in_mapas_keeps_the_known_cnpj_as_current(): void
+    {
+        $this->noticeWith('required');
+        $this->cnpjScenario();
+        $this->runJob();
+        $collective = Collective::sole();
+
+        Cache::flush();
+        $this->fakeMapas($this->fixture('registration_details_cnpj'), [
+            self::OWNER_ID => $this->fixture('agent_individual'),
+            self::INSTITUTION_ID => [...$this->fixture('agent_collective'), 'cnpj' => null, 'documento' => null, 'name' => 'Instituto Renomeado'],
+        ]);
+        $this->runJob();
+
+        $this->assertSame(1, Collective::count());
+        $this->assertSame('11222333000181', $collective->fresh()->latestSnapshot->cpf_cnpj);
+    }
+
+    public function test_existing_project_pointing_to_cnpj_agent_is_repointed_even_without_institution(): void
+    {
+        $notice = $this->noticeWith('required');
+        $cnpjAgent = Agent::factory()->create();
+        app(ProfileSnapshotService::class)->record(
+            $cnpjAgent,
+            ['cpf_cnpj' => '11222333000181'],
+            ProfileSnapshotSource::AGENT_UPDATE,
+        );
+        Project::factory()->create([
+            'registration_id' => self::REGISTRATION_ID,
+            'notice_id' => $notice->id,
+            'agent_id' => $cnpjAgent->id,
+        ]);
+        $this->fakeMapas($this->fixture('registration_details_cnpj_without_institution'), [
+            self::OWNER_ID => $this->fixture('agent_individual'),
+        ]);
+
+        $this->runJob();
+
+        $project = Project::sole();
+        $this->assertNotSame($cnpjAgent->id, $project->agent_id);
+        $this->assertSame(52998224725, (int) $project->agent->latestSnapshot->cpf_cnpj);
+        $this->assertNull($project->collective_id);
+    }
 }

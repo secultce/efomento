@@ -23,6 +23,7 @@ use App\Support\Notify;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Maatwebsite\Excel\Facades\Excel;
@@ -555,5 +556,22 @@ class SpreadsheetSyncTest extends TestCase
         $this->assertNotNull($project);
         $this->assertNull($project->collective_id);
         $this->assertSame(0, Collective::count());
+    }
+
+    public function test_cnpj_row_with_different_cnpj_keeps_the_known_collective_cnpj(): void
+    {
+        Queue::fake();
+        Log::spy();
+        $user = User::factory()->create();
+        $collective = Collective::factory()->create();
+        app(ProfileSnapshotService::class)->record($collective, ['cpf_cnpj' => '99888777000166'], ProfileSnapshotSource::AGENT_UPDATE);
+        $project = Project::factory()->create(['registration_id' => '555006', 'collective_id' => $collective->id]);
+
+        app(SpreadsheetImportService::class)->processRow($this->cnpjRow('555006'), false, $user->id);
+
+        $this->assertSame($collective->id, $project->fresh()->collective_id);
+        $this->assertSame('99888777000166', $collective->fresh()->latestSnapshot->cpf_cnpj);
+        $this->assertSame('contato@instituto.test', $collective->fresh()->latestSnapshot->email);
+        Log::shouldHaveReceived('warning')->with('spreadsheet.import.collective_cnpj_mismatch', \Mockery::any())->once();
     }
 }
