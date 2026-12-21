@@ -335,6 +335,19 @@ class SpreadsheetSyncTest extends TestCase
         return [['M-1'], [null]];
     }
 
+    #[DataProvider('partiallyFormattedCpfs')]
+    public function test_partial_cpf_in_database_prevents_copying_it_to_another_registration(string $cpf): void
+    {
+        $owner = User::factory()->create(['cpf' => $cpf, 'registration_number' => 'M-1']);
+        $other = User::factory()->create(['cpf' => null, 'registration_number' => 'M-2']);
+
+        $project = $this->importSupervisorRow(['CPF FISCAL' => '11144477735', 'MATRICULA DO FISCAL' => 'M-2']);
+
+        $this->assertNull($other->fresh()->cpf);
+        $this->assertSame($owner->id, $this->supervisorIdOf($project));
+        $this->assertSame($cpf, $owner->fresh()->cpf);
+    }
+
     public function test_supervisor_registered_without_cpf_is_reused_and_receives_cpf(): void
     {
         $fiscal = User::factory()->create(['cpf' => null, 'registration_number' => 'M-1']);
