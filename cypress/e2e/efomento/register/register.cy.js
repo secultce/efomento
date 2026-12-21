@@ -109,6 +109,19 @@ describe('User registration', () => {
                 // Assert
                 Register.verifyCpf(this.user.formattedCpf);
             });
+
+            it('should clear entered data and validation errors on cancellation', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired(this.user, this.user.invalidPassword);
+                RegisterWorkflow.fillOptional(this.user);
+                Register.verifyMismatch();
+
+                // Act
+                RegisterWorkflow.cancelAndReopen();
+
+                // Assert
+                Register.verifyEmptyForm();
+            });
         });
     });
 });
