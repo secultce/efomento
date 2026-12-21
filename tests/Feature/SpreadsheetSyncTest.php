@@ -447,6 +447,15 @@ class SpreadsheetSyncTest extends TestCase
         $this->assertSame('00123456797', $fiscal->fresh()->cpf);
     }
 
+    public function test_numeric_cpf_with_three_leading_zeros_matches_existing_supervisor_without_registration(): void
+    {
+        $fiscal = User::factory()->create(['cpf' => '00012345601', 'registration_number' => null]);
+
+        $project = $this->importSupervisorRow(['CPF FISCAL' => 12345601.0]);
+
+        $this->assertSame($fiscal->id, $this->supervisorIdOf($project));
+    }
+
     public function test_supervisor_without_cpf_is_resolved_by_registration_number(): void
     {
         $fiscal = User::factory()->create(['cpf' => '52998224725', 'registration_number' => 'M-1']);

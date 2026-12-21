@@ -23,6 +23,12 @@ class DocumentNumber
             }
 
             $digits = sprintf('%.0f', $value);
+            if (strlen($digits) === 8) {
+                $cpf = '000'.$digits;
+
+                return self::hasValidCpfCheckDigits($cpf) ? $cpf : null;
+            }
+
             $value = match (strlen($digits)) {
                 9, 10 => str_pad($digits, 11, '0', STR_PAD_LEFT),
                 12, 13 => str_pad($digits, 14, '0', STR_PAD_LEFT),
@@ -42,5 +48,23 @@ class DocumentNumber
         }
 
         return self::normalize($value);
+    }
+
+    private static function hasValidCpfCheckDigits(string $cpf): bool
+    {
+        for ($position = 9; $position <= 10; $position++) {
+            $sum = 0;
+            for ($i = 0; $i < $position; $i++) {
+                $sum += (int) $cpf[$i] * ($position + 1 - $i);
+            }
+
+            $remainder = $sum % 11;
+            $expected = $remainder < 2 ? 0 : 11 - $remainder;
+            if ((int) $cpf[$position] !== $expected) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
