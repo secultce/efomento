@@ -146,7 +146,7 @@ class SpreadsheetImportService
         ];
     }
 
-    private function resolveOpening(array $row, int $projectId, int $userId, ?User $supervisor): Opening
+    private function resolveOpening(array $row, int $projectId, int $userId, User|false|null $supervisor): Opening
     {
         $opening = Opening::firstOrNew(['project_id' => $projectId]);
 
@@ -161,8 +161,11 @@ class SpreadsheetImportService
             'certificate_date' => $this->parseDate(trim((string) ($row['DATA DE CERTIDÃO GERADA'] ?? ''))),
             'started_at' => $this->parseDate(trim((string) ($row['DATA ABERTURA DE PROCESSO'] ?? ''))),
             'user_id' => $userId,
-            'supervisor_id' => $supervisor?->id,
         ];
+
+        if ($supervisor !== false) {
+            $attributes['supervisor_id'] = $supervisor?->id;
+        }
 
         if (array_key_exists('N° DO PROCESSO (NUP)', $row)) {
             $attributes['opening_nup'] = trim((string) (Import::normalizeNup($row['N° DO PROCESSO (NUP)']) ?? ''));
@@ -192,7 +195,7 @@ class SpreadsheetImportService
      * com um e-mail sintético sob domínio reservado/não roteável, já que a
      * planilha não traz e-mail do fiscal.
      */
-    private function resolveSupervisor(array $row): ?User
+    private function resolveSupervisor(array $row): User|false|null
     {
         $name = trim((string) ($row['FISCAL'] ?? ''));
 
@@ -200,18 +203,35 @@ class SpreadsheetImportService
             return null;
         }
 
-        $cpf = DocumentNumber::normalize($row['CPF FISCAL'] ?? null);
+        $cpf = DocumentNumber::fromSpreadsheet($row['CPF FISCAL'] ?? null);
         $registrationNumber = trim((string) ($row['MATRICULA DO FISCAL'] ?? '')) ?: null;
 
         // Quando a planilha traz um identificador estável, ele é a única fonte de
         // verdade (não cai para "name" mesmo sem achar match) — dois fiscais
         // podem ter o mesmo nome, e reaproveitar por coincidência de nome
         // atribuiria o processo ao fiscal errado.
-        $user = match (true) {
-            $cpf !== null => User::where('cpf', $cpf)->first(),
-            $registrationNumber !== null => User::where('registration_number', $registrationNumber)->first(),
-            default => User::where('name', $name)->first(),
-        };
+        if ($cpf === null && $registrationNumber === null) {
+            $user = User::where('name', $name)->first();
+        } else {
+            $user = $cpf !== null ? User::where('cpf', $cpf)->first() : null;
+
+            if (! $user && $registrationNumber !== null) {
+                $user = User::where('registration_number', $registrationNumber)->first();
+
+                if ($user && $cpf !== null) {
+                    if ($user->cpf !== null) {
+                        Log::warning('spreadsheet.import.supervisor_registration_conflict', [
+                            'registration_id' => $this->extractRegistrationId(trim((string) ($row['LINK FICHA DE INSCRIÇÃO'] ?? ''))),
+                        ]);
+
+                        return false;
+                    }
+
+                    $user->cpf = $cpf;
+                    $user->save();
+                }
+            }
+        }
 
         if ($user) {
             return $user;

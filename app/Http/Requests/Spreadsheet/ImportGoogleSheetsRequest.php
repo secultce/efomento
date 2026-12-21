@@ -22,6 +22,10 @@ class ImportGoogleSheetsRequest extends FormRequest
                 if (GoogleSheetsService::extractSpreadsheetId($value) === null) {
                     $fail('Informe um link válido do Google Sheets ou o ID da planilha.');
                 }
+            }, function (string $attribute, mixed $value, Closure $fail) {
+                if ($message = app(GoogleSheetsService::class)->accessError(GoogleSheetsService::extractSpreadsheetId($value))) {
+                    $fail($message);
+                }
             }],
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'fallback_notice_id' => ['nullable', 'integer', Rule::exists('notices', 'id')->withoutTrashed()],
