@@ -122,6 +122,17 @@ describe('User registration', () => {
                 // Assert
                 Register.verifyEmptyForm();
             });
+
+            it('should reject an existing email and preserve the form for correction', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired(this.user);
+
+                // Act
+                Register.submit();
+
+                // Assert
+                Register.verifyDuplicateEmail(this.user.name);
+            });
         });
     });
 });
