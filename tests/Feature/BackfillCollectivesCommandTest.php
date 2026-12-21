@@ -8,6 +8,7 @@ use App\Models\Collective;
 use App\Models\ProfileSnapshot;
 use App\Models\Project;
 use App\Services\CollectiveBackfillService;
+use App\Services\CollectiveService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -261,5 +262,27 @@ class BackfillCollectivesCommandTest extends TestCase
         $this->artisan('app:backfill-collectives')->assertSuccessful();
 
         $this->assertSame(1, Collective::count());
+    }
+
+    public function test_agent_with_a_replaced_cnpj_does_not_absorb_agents_with_the_old_one(): void
+    {
+        $changed = Agent::factory()->create();
+        foreach ([['11222333000181', '2026-01-01 10:00:00'], ['99888777000166', '2026-06-01 10:00:00']] as [$cnpj, $at]) {
+            ProfileSnapshot::factory()->create([
+                'object_id' => $changed->id,
+                'object_type' => 'agent',
+                'cpf_cnpj' => $cnpj,
+                'source' => ProfileSnapshotSource::AGENT_UPDATE,
+                'recorded_at' => $at,
+            ]);
+        }
+        $this->cnpjAgent('11222333000181');
+        $project = $this->projectWithCnpjSnapshot($this->individualAgent(), '11222333000181');
+
+        $this->artisan('app:backfill-collectives')->assertSuccessful();
+
+        $this->assertSame(2, Collective::count());
+        $linked = Collective::findOrFail($project->fresh()->collective_id);
+        $this->assertSame('11222333000181', app(CollectiveService::class)->currentDocument($linked));
     }
 }

@@ -212,13 +212,7 @@ class CollectiveBackfillService
 
     private function findExistingCollective(string $cnpj): ?Collective
     {
-        $id = ProfileSnapshot::query()
-            ->where('object_type', (new Collective)->getMorphClass())
-            ->whereRaw("regexp_replace(coalesce(cpf_cnpj, ''), '\\D', '', 'g') = ?", [$cnpj])
-            ->orderByDesc('recorded_at')
-            ->value('object_id');
-
-        return $id ? Collective::find($id) : null;
+        return $this->collectiveService->findByDocument($cnpj);
     }
 
     private function transferSnapshots(Agent $agent, Collective $collective, bool $move): void

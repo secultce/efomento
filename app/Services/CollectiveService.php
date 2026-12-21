@@ -5,8 +5,8 @@ namespace App\Services;
 use App\Enums\ProfileSnapshotSource;
 use App\Models\Agent;
 use App\Models\Collective;
-use App\Models\ProfileSnapshot;
 use App\Support\DocumentNumber;
+use Illuminate\Support\Facades\DB;
 
 class CollectiveService
 {
@@ -24,28 +24,34 @@ class CollectiveService
     {
         $document = DocumentNumber::isCnpj($cnpj) ? DocumentNumber::normalize($cnpj) : null;
 
-        $collective = Collective::where('external_id', $mapasAgentId)->first()
-            ?? ($document ? $this->findByDocument($document) : null);
+        return DB::transaction(function () use ($mapasAgentId, $document, $name) {
+            if ($document) {
+                $this->lockDocument($document);
+            }
 
-        if ($collective) {
-            $collective->fill(array_filter([
-                'name' => $this->cleanName($name),
-                'external_id' => $collective->external_id ?? $mapasAgentId,
-            ]))->save();
+            $collective = Collective::where('external_id', $mapasAgentId)->first()
+                ?? ($document ? $this->findByDocument($document) : null);
+
+            if ($collective) {
+                $collective->fill(array_filter([
+                    'name' => $this->cleanName($name),
+                    'external_id' => $collective->external_id ?? $mapasAgentId,
+                ]))->save();
+
+                $this->ensureDocumentSnapshot($collective, $document);
+
+                return $collective;
+            }
+
+            $collective = Collective::create([
+                'name' => $this->cleanName($name) ?? self::FALLBACK_NAME,
+                'external_id' => $mapasAgentId,
+            ]);
 
             $this->ensureDocumentSnapshot($collective, $document);
 
             return $collective;
-        }
-
-        $collective = Collective::create([
-            'name' => $this->cleanName($name) ?? self::FALLBACK_NAME,
-            'external_id' => $mapasAgentId,
-        ]);
-
-        $this->ensureDocumentSnapshot($collective, $document);
-
-        return $collective;
+        });
     }
 
     /**
@@ -58,27 +64,32 @@ class CollectiveService
         }
 
         $document = DocumentNumber::normalize($cnpj);
-        $collective = $this->findByDocument($document);
 
-        if ($collective) {
-            if ($newName = $this->cleanName($name)) {
-                $collective->update(['name' => $newName]);
+        return DB::transaction(function () use ($document, $name, $recordDocumentSnapshot) {
+            $this->lockDocument($document);
+
+            $collective = $this->findByDocument($document);
+
+            if ($collective) {
+                if ($newName = $this->cleanName($name)) {
+                    $collective->update(['name' => $newName]);
+                }
+
+                return $collective;
+            }
+
+            $collective = Collective::create([
+                'name' => $this->cleanName($name) ?? self::FALLBACK_NAME,
+            ]);
+
+            // O backfill transfere os snapshots reais do agente legado (que já levam o CNPJ); um snapshot só
+            // com o documento, mais recente, esconderia telefone, e-mail e endereço migrados.
+            if ($recordDocumentSnapshot) {
+                $this->ensureDocumentSnapshot($collective, $document);
             }
 
             return $collective;
-        }
-
-        $collective = Collective::create([
-            'name' => $this->cleanName($name) ?? self::FALLBACK_NAME,
-        ]);
-
-        // O backfill transfere os snapshots reais do agente legado (que já levam o CNPJ); um snapshot só
-        // com o documento, mais recente, esconderia telefone, e-mail e endereço migrados.
-        if ($recordDocumentSnapshot) {
-            $this->ensureDocumentSnapshot($collective, $document);
-        }
-
-        return $collective;
+        });
     }
 
     /**
@@ -103,15 +114,39 @@ class CollectiveService
         $collective->agents()->syncWithoutDetaching([$agent->id]);
     }
 
-    private function findByDocument(string $document): ?Collective
+    /**
+     * Coletivo cujo CNPJ VIGENTE (último snapshot com documento) é este. Um CNPJ antigo, já substituído,
+     * não identifica o coletivo: senão projetos de CNPJs atuais diferentes seriam reunidos nele.
+     * Ignora a formatação do documento gravado.
+     */
+    public function findByDocument(string $document): ?Collective
     {
-        $collectiveId = ProfileSnapshot::query()
-            ->whereRaw("regexp_replace(coalesce(cpf_cnpj, ''), '\\D', '', 'g') = ?", [$document])
-            ->where('object_type', (new Collective)->getMorphClass())
-            ->orderByDesc('recorded_at')
-            ->value('object_id');
+        $row = DB::selectOne(
+            <<<'SQL'
+            select object_id from (
+                select distinct on (object_id) object_id, cpf_cnpj, recorded_at, id
+                from profile_snapshots
+                where object_type = ? and cpf_cnpj is not null
+                order by object_id, recorded_at desc, id desc
+            ) latest
+            where regexp_replace(cpf_cnpj, '\D', '', 'g') = ?
+            order by recorded_at desc, id desc
+            limit 1
+            SQL,
+            [(new Collective)->getMorphClass(), $document]
+        );
 
-        return $collectiveId ? Collective::find($collectiveId) : null;
+        return $row ? Collective::find($row->object_id) : null;
+    }
+
+    /**
+     * Serializa a criação por CNPJ: o coletivo (e o snapshot com o documento) ainda não existe quando duas
+     * execuções paralelas procuram o mesmo CNPJ, então não há linha para travar. O lock vale até o fim da
+     * transação, quando o coletivo recém-criado já é visível para a execução que estava esperando.
+     */
+    private function lockDocument(string $document): void
+    {
+        DB::selectOne('select pg_advisory_xact_lock(hashtextextended(?, 0))', ['collective:'.$document]);
     }
 
     /**

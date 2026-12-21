@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ProfileSnapshotSource;
 use App\Models\Agent;
 use App\Models\Collective;
 use App\Services\AgentService;
 use App\Services\CollectiveService;
+use App\Services\ProfileSnapshotService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class CollectiveServiceTest extends TestCase
@@ -96,5 +99,39 @@ class CollectiveServiceTest extends TestCase
     {
         $this->assertNull(app(AgentService::class)->updateOrCreatedByDocument(self::CNPJ, 'Instituto Exemplo'));
         $this->assertSame(0, Agent::count());
+    }
+
+    public function test_collective_is_identified_only_by_its_current_cnpj(): void
+    {
+        $old = $this->service->updateOrCreateByDocument(self::CNPJ, 'Instituto');
+        app(ProfileSnapshotService::class)->record(
+            $old,
+            ['cpf_cnpj' => '99888777000166', 'recorded_at' => now()->addMinute()],
+            ProfileSnapshotSource::AGENT_UPDATE,
+        );
+
+        $byOldDocument = $this->service->updateOrCreateByDocument(self::CNPJ, 'Outro Instituto');
+        $byCurrentDocument = $this->service->updateOrCreateByDocument('99888777000166', 'Instituto');
+
+        $this->assertFalse($byOldDocument->is($old));
+        $this->assertTrue($byCurrentDocument->is($old));
+        $this->assertSame(2, Collective::count());
+    }
+
+    public function test_creation_holds_a_lock_on_the_cnpj_until_the_transaction_ends(): void
+    {
+        $this->service->updateOrCreateByDocument(self::CNPJ, 'Instituto');
+        $this->service->updateOrCreateByExternalId(777, '99888777000166', 'Outro');
+
+        // Outra sessão (outro worker) não consegue o lock dos CNPJs em criação, mas consegue o de um CNPJ livre.
+        $other = DB::connectUsing('lock_probe', config('database.connections.'.config('database.default')), true);
+        $tryLock = fn (string $cnpj) => (bool) $other->selectOne(
+            'select pg_try_advisory_xact_lock(hashtextextended(?, 0)) as acquired',
+            ['collective:'.$cnpj]
+        )->acquired;
+
+        $this->assertFalse($tryLock(self::CNPJ));
+        $this->assertFalse($tryLock('99888777000166'));
+        $this->assertTrue($tryLock('55444333000122'));
     }
 }
