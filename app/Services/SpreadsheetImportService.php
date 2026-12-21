@@ -151,12 +151,23 @@ class SpreadsheetImportService
         $project->update(['collective_id' => $collective->id]);
 
         $snapshotData = $this->buildSnapshotData($row);
+        $collectiveData = Arr::only($snapshotData, ['cpf_cnpj', 'email', 'secondary_email', 'phone', 'street', 'city']);
 
-        $this->snapshotService->recordIfChanged(
-            $collective,
-            Arr::only($snapshotData, ['cpf_cnpj', 'email', 'secondary_email', 'phone', 'street', 'city']),
-            ProfileSnapshotSource::AGENT_UPDATE,
-        );
+        // A identidade do coletivo vem do Mapas (external_id); a planilha só a complementa. Se o coletivo já
+        // tem CNPJ e a linha traz outro, mantém o conhecido (senão todos os projetos do coletivo mudariam de
+        // identidade) e registra a divergência para conferência.
+        $currentDocument = $this->collectiveService->currentDocument($collective);
+
+        if ($currentDocument !== null && $currentDocument !== ($collectiveData['cpf_cnpj'] ?? null)) {
+            Log::warning('spreadsheet.import.collective_cnpj_mismatch', [
+                'registration_id' => $registrationId,
+                'collective_id' => $collective->id,
+            ]);
+
+            $collectiveData['cpf_cnpj'] = $currentDocument;
+        }
+
+        $this->snapshotService->recordIfChanged($collective, $collectiveData, ProfileSnapshotSource::AGENT_UPDATE);
 
         return $this->finishRow($row, $project, $withFiles, $userId, $snapshotData);
     }

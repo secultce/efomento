@@ -36,23 +36,23 @@ class ProjectService
         if ($project->wasRecentlyCreated) {
             // Sem isso o projeto novo só ganharia fases no disparo diário das 04:00.
             SyncProjectPhasesProjectJob::dispatch($project->id)->afterCommit();
-        } elseif ($collectiveId !== null) {
-            $this->linkCollective($project, $agentId, $collectiveId);
+        } else {
+            $this->reconcileExisting($project, $agentId, $collectiveId);
         }
 
         return $project;
     }
 
     /**
-     * Projeto que já existia antes do coletivo: liga o coletivo e, se o projeto apontava para um
-     * agente-CNPJ criado pela importação da planilha (sem o individual conhecido), devolve o
-     * `agent_id` ao agente individual responsável vindo do Mapas.
+     * Projeto que já existia: se apontava para um agente-CNPJ criado pela importação da planilha (sem o
+     * individual conhecido), devolve o `agent_id` ao agente individual vindo do Mapas, haja ou não
+     * instituição na inscrição. O coletivo só é ligado quando informado e ainda não definido.
      */
-    private function linkCollective(Project $project, int $agentId, int $collectiveId): void
+    private function reconcileExisting(Project $project, int $agentId, ?int $collectiveId): void
     {
         $changes = [];
 
-        if ($project->collective_id === null) {
+        if ($collectiveId !== null && $project->collective_id === null) {
             $changes['collective_id'] = $collectiveId;
         }
 

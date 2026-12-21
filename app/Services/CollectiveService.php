@@ -51,7 +51,7 @@ class CollectiveService
     /**
      * Usado pela planilha: só aceita CNPJ (14 dígitos). Retorna null para qualquer outro documento.
      */
-    public function updateOrCreateByDocument(?string $cnpj, ?string $name): ?Collective
+    public function updateOrCreateByDocument(?string $cnpj, ?string $name, bool $recordDocumentSnapshot = true): ?Collective
     {
         if (! DocumentNumber::isCnpj($cnpj)) {
             return null;
@@ -72,9 +72,27 @@ class CollectiveService
             'name' => $this->cleanName($name) ?? self::FALLBACK_NAME,
         ]);
 
-        $this->ensureDocumentSnapshot($collective, $document);
+        // O backfill transfere os snapshots reais do agente legado (que já levam o CNPJ); um snapshot só
+        // com o documento, mais recente, esconderia telefone, e-mail e endereço migrados.
+        if ($recordDocumentSnapshot) {
+            $this->ensureDocumentSnapshot($collective, $document);
+        }
 
         return $collective;
+    }
+
+    /**
+     * Último CNPJ conhecido do coletivo (ignora snapshots sem documento), ou null.
+     */
+    public function currentDocument(Collective $collective): ?string
+    {
+        $document = $collective->profileSnapshots()
+            ->whereNotNull('cpf_cnpj')
+            ->orderByDesc('recorded_at')
+            ->orderByDesc('id')
+            ->value('cpf_cnpj');
+
+        return DocumentNumber::isCnpj($document) ? DocumentNumber::normalize($document) : null;
     }
 
     /**

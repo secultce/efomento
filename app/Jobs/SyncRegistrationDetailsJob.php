@@ -177,6 +177,7 @@ class SyncRegistrationDetailsJob implements ShouldQueue
                 $collective,
                 $institutionData,
                 $snapshotService,
+                $collectiveService,
                 $project,
                 $details
             ) {
@@ -186,10 +187,11 @@ class SyncRegistrationDetailsJob implements ShouldQueue
                 );
 
                 if ($collective) {
-                    // No coletivo o documento é o CNPJ; o mapa de campos do snapshot lê `cpf`.
+                    // No coletivo o documento é o CNPJ; o mapa de campos do snapshot lê `cpf`. Sem CNPJ no Mapas,
+                    // mantém o último conhecido (ex.: vindo da planilha) para o snapshot mais recente não perdê-lo.
                     $snapshotService->recordMapasAgentIfChanged(
                         $collective,
-                        [...$institutionData, 'cpf' => data_get($institutionData, 'cnpj')]
+                        [...$institutionData, 'cpf' => data_get($institutionData, 'cnpj') ?? $collectiveService->currentDocument($collective)]
                     );
                 }
 

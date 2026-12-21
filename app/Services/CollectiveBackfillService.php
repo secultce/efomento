@@ -25,6 +25,8 @@ class CollectiveBackfillService
     public function run(bool $dryRun = false, ?callable $onAgent = null): array
     {
         $summary = ['converted' => 0, 'linked' => 0, 'pending' => 0, 'skipped' => 0, 'deleted' => 0, 'details' => []];
+        $linkedProjects = [];
+        $pendingProjects = [];
 
         foreach ($this->cnpjAgentIds() as $agentId => $cnpj) {
             $result = $dryRun
@@ -33,8 +35,9 @@ class CollectiveBackfillService
 
             $summary['details'][] = $result;
             $summary['converted'] += $result['status'] === 'skipped' ? 0 : 1;
-            $summary['linked'] += $result['linked'];
-            $summary['pending'] += $result['pending'];
+            // Dois agentes legados com o mesmo CNPJ enxergam os mesmos projetos: o resumo conta projetos distintos.
+            $linkedProjects += array_fill_keys($result['linked_ids'], true);
+            $pendingProjects += array_fill_keys($result['pending_ids'], true);
             $summary['deleted'] += $result['deleted'] ? 1 : 0;
             $summary['skipped'] += $result['status'] === 'skipped' ? 1 : 0;
 
@@ -42,6 +45,9 @@ class CollectiveBackfillService
                 $onAgent($result);
             }
         }
+
+        $summary['linked'] = count($linkedProjects);
+        $summary['pending'] = count($pendingProjects);
 
         return $summary;
     }
@@ -90,15 +96,20 @@ class CollectiveBackfillService
     private function process(int $agentId, string $cnpj, bool $dryRun): array
     {
         $agent = Agent::findOrFail($agentId);
-        $result = ['agent_id' => $agentId, 'collective_id' => null, 'status' => 'converted', 'scenario' => 'none', 'linked' => 0, 'pending' => 0, 'deleted' => false];
+        $result = ['agent_id' => $agentId, 'collective_id' => null, 'status' => 'converted', 'scenario' => 'none', 'linked' => 0, 'pending' => 0, 'linked_ids' => [], 'pending_ids' => [], 'deleted' => false];
 
-        $projects = $this->matchedProjects($agentId, $cnpj);
-
+        // Sem snapshot só-documental: os snapshots reais do agente (que já levam o CNPJ) são transferidos abaixo,
+        // e um snapshot novo e mais recente esconderia telefone, e-mail e endereço migrados.
         $collective = $dryRun
             ? $this->findExistingCollective($cnpj)
-            : $this->collectiveService->updateOrCreateByDocument($cnpj, $agent->name);
+            : $this->collectiveService->updateOrCreateByDocument($cnpj, $agent->name, recordDocumentSnapshot: false);
 
         $result['collective_id'] = $collective?->id;
+
+        // Projeto já ligado a outro coletivo mantém o vínculo atual (o CNPJ histórico não o sobrescreve).
+        $projects = $this->matchedProjects($agentId, $cnpj)
+            ->reject(fn (Project $project) => $project->collective_id !== null && $project->collective_id !== $collective?->id)
+            ->values();
 
         $individuals = [];
         $hasA = false;
@@ -108,10 +119,12 @@ class CollectiveBackfillService
             if ($this->isCnpjAgent($project->agent_id)) {
                 $hasB = true;
                 $result['pending']++;
+                $result['pending_ids'][] = $project->id;
             } else {
                 $hasA = true;
                 $individuals[$project->agent_id] = true;
                 $result['linked']++;
+                $result['linked_ids'][] = $project->id;
             }
         }
 
@@ -155,14 +168,30 @@ class CollectiveBackfillService
      */
     private function matchedProjects(int $agentId, string $cnpj)
     {
-        $byDocument = ProfileSnapshot::query()
-            ->where('object_type', (new Project)->getMorphClass())
-            ->whereRaw("regexp_replace(coalesce(cpf_cnpj, ''), '\\D', '', 'g') = ?", [$cnpj])
-            ->pluck('object_id');
+        $byDocument = $this->projectIdsWithCurrentCnpj($cnpj);
 
         return Project::withTrashed()
             ->where(fn ($q) => $q->where('agent_id', $agentId)->orWhereIn('id', $byDocument))
             ->get();
+    }
+
+    /**
+     * Projetos cujo snapshot mais recente (o vigente) tem este CNPJ; um CNPJ antigo não basta.
+     *
+     * @return array<int, int>
+     */
+    private function projectIdsWithCurrentCnpj(string $cnpj): array
+    {
+        $rows = DB::select(
+            'select distinct on (object_id) object_id, cpf_cnpj from profile_snapshots
+             where object_type = ? order by object_id, recorded_at desc, id desc',
+            [(new Project)->getMorphClass()]
+        );
+
+        return collect($rows)
+            ->filter(fn ($row) => DocumentNumber::normalize($row->cpf_cnpj) === $cnpj)
+            ->pluck('object_id')
+            ->all();
     }
 
     /**
@@ -192,12 +221,6 @@ class CollectiveBackfillService
             ->get();
 
         foreach ($snapshots as $snapshot) {
-            if ($move) {
-                $snapshot->update(['object_type' => $collective->getMorphClass(), 'object_id' => $collective->id]);
-
-                continue;
-            }
-
             $exists = ProfileSnapshot::query()
                 ->where('object_type', $collective->getMorphClass())
                 ->where('object_id', $collective->id)
@@ -205,6 +228,15 @@ class CollectiveBackfillService
                 ->where('source', $snapshot->source->value)
                 ->where('cpf_cnpj', $snapshot->cpf_cnpj)
                 ->exists();
+
+            if ($move) {
+                // Uma execução anterior pode ter deixado a cópia no coletivo: não duplica, apenas descarta o original.
+                $exists
+                    ? $snapshot->delete()
+                    : $snapshot->update(['object_type' => $collective->getMorphClass(), 'object_id' => $collective->id]);
+
+                continue;
+            }
 
             if (! $exists) {
                 $copy = $snapshot->replicate();
