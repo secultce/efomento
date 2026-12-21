@@ -17,7 +17,11 @@ class DocumentNumber
 
     public static function fromSpreadsheet(mixed $value): ?string
     {
-        if (is_int($value) || (is_float($value) && floor($value) === $value)) {
+        if (is_int($value) || is_float($value)) {
+            if ($value < 0 || ! is_finite($value) || floor($value) != $value) {
+                return null;
+            }
+
             $digits = sprintf('%.0f', $value);
             $value = match (strlen($digits)) {
                 9, 10 => str_pad($digits, 11, '0', STR_PAD_LEFT),
@@ -26,6 +30,17 @@ class DocumentNumber
             };
         }
 
-        return self::normalize(is_scalar($value) ? (string) $value : null);
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+        if (! ctype_digit($value)
+            && ! preg_match('/^\d{3}\.\d{3}\.\d{3}-\d{2}$/D', $value)
+            && ! preg_match('~^\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}$~D', $value)) {
+            return null;
+        }
+
+        return self::normalize($value);
     }
 }

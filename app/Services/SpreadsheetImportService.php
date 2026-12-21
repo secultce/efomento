@@ -204,6 +204,10 @@ class SpreadsheetImportService
         }
 
         $cpf = DocumentNumber::fromSpreadsheet($row['CPF FISCAL'] ?? null);
+        if ($cpf !== null && strlen($cpf) !== 11) {
+            $cpf = null;
+        }
+
         $registrationNumber = trim((string) ($row['MATRICULA DO FISCAL'] ?? '')) ?: null;
 
         // Quando a planilha traz um identificador estável, ele é a única fonte de
@@ -213,14 +217,20 @@ class SpreadsheetImportService
         if ($cpf === null && $registrationNumber === null) {
             $user = User::where('name', $name)->first();
         } else {
-            $user = $cpf !== null ? User::where('cpf', $cpf)->first() : null;
+            $user = null;
+            if ($cpf !== null) {
+                $maskedCpf = preg_replace('/^(\d{3})(\d{3})(\d{3})(\d{2})$/', '$1.$2.$3-$4', $cpf);
+                $user = User::whereIn('cpf', [$cpf, $maskedCpf])
+                    ->orderByRaw('CASE WHEN cpf = ? THEN 0 ELSE 1 END', [$cpf])
+                    ->first();
+            }
 
             if (! $user && $registrationNumber !== null) {
                 $user = User::where('registration_number', $registrationNumber)
                     ->lockForUpdate()
                     ->first();
 
-                if ($user && $cpf !== null && $user->cpf !== $cpf) {
+                if ($user && $cpf !== null && DocumentNumber::normalize($user->cpf) !== $cpf) {
                     if ($user->cpf !== null) {
                         Log::warning('spreadsheet.import.supervisor_registration_conflict', [
                             'registration_id' => $this->extractRegistrationId(trim((string) ($row['LINK FICHA DE INSCRIÇÃO'] ?? ''))),

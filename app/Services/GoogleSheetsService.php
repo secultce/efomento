@@ -23,8 +23,6 @@ use Throwable;
 
 class GoogleSheetsService
 {
-    private const ACCESS_CHECK_MAX_REDIRECTS = 3;
-
     private const GVIZ_ENDPOINT = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq';
 
     /**
@@ -65,32 +63,6 @@ class GoogleSheetsService
         return preg_match('~^/spreadsheets/d/(?!e/)([a-zA-Z0-9_-]+)(?:/|$)~', $url['path'] ?? '', $matches)
             ? $matches[1]
             : null;
-    }
-
-    public function accessError(string $spreadsheetId): ?string
-    {
-        try {
-            $response = Http::timeout(10)
-                ->maxRedirects(self::ACCESS_CHECK_MAX_REDIRECTS)
-                ->get(sprintf(self::GVIZ_ENDPOINT, $spreadsheetId), ['tqx' => 'out:json']);
-        } catch (ConnectionException $e) {
-            throw ExternalServiceException::unavailable('Google Sheets', $e);
-        }
-
-        $isSheetData = $response->successful()
-            && str_contains($response->body(), 'google.visualization.Query.setResponse')
-            && ! str_contains($response->body(), '"status":"error"');
-
-        return match (true) {
-            $isSheetData => null,
-            $response->successful(), in_array($response->status(), [401, 403]) => 'A planilha não está pública. No Google Sheets, compartilhe-a como "Qualquer pessoa com o link" e tente novamente.',
-            $response->notFound() => 'Planilha não encontrada. Confira o link ou o ID informado.',
-            default => throw ExternalServiceException::fromFailedResponse(
-                'Google Sheets',
-                'Não foi possível verificar o acesso à planilha. Tente novamente em instantes.',
-                ['status' => $response->status()],
-            ),
-        };
     }
 
     /**
