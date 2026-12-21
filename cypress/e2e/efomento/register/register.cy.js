@@ -173,5 +173,18 @@ describe('User registration', () => {
                 Register.verifyConfirmationAccepted();
             });
         });
+
+        describe('Successful registration', () => {
+            it('should save the user with the selected role', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired(this.newUser);
+
+                // Act
+                Register.submit();
+
+                // Assert
+                RegisterWorkflow.verifyRegistration(this.newUser);
+            });
+        });
     });
 });
