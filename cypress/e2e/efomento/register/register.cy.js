@@ -159,6 +159,19 @@ describe('User registration', () => {
                 // Assert
                 Register.verifyOversizedPhotoRejected();
             });
+
+            it('should clear the mismatch error when the confirmation is corrected', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired(this.user, this.user.invalidPassword);
+                Register.submit();
+                Register.verifyMismatch();
+
+                // Act
+                Register.confirmPassword(this.user.password);
+
+                // Assert
+                Register.verifyConfirmationAccepted();
+            });
         });
     });
 });
