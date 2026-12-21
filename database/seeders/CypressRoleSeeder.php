@@ -11,6 +11,7 @@ class CypressRoleSeeder extends Seeder
     public function run(): void
     {
         $users = [
+            'test@example.com' => Role::SUPER_ADMIN->value,
             'lara.pimentel@secult.ce.gov.br' => Role::FOMENTATION->value,
             'glaucivane.portela@secult.ce.gov.br' => Role::LEGAL_ANALYSIS->value,
             'jferreira@secult.ce.gov.br' => Role::BUDGETARY->value,
