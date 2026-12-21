@@ -185,6 +185,20 @@ describe('User registration', () => {
                 // Assert
                 RegisterWorkflow.verifyRegistration(this.newUser);
             });
+
+            it('should register a user with all fields filled', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired(this.newUser);
+                RegisterWorkflow.fillOptional(this.newUser);
+                Register.selectPhoto(this.user.photo);
+
+                // Act
+                Register.submit();
+
+                // Assert
+                RegisterWorkflow.verifyRegistration(this.newUser);
+                Register.verifyAvatar(this.newUser.email);
+            });
         });
     });
 });
