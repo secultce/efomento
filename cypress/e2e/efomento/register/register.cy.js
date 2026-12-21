@@ -133,6 +133,17 @@ describe('User registration', () => {
                 // Assert
                 Register.verifyDuplicateEmail(this.user.name);
             });
+
+            it('should reject an invalid email', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired({ ...this.user, email: this.user.invalidEmail });
+
+                // Act
+                Register.submit();
+
+                // Assert
+                Register.verifyInvalidEmail();
+            });
         });
     });
 });
