@@ -7,7 +7,6 @@ use App\Enums\AgentStatus;
 use App\Enums\DisabilityType;
 use App\Enums\ProfileSnapshotSource;
 use App\Enums\ReportStatus;
-use App\Enums\Role;
 use App\Jobs\LoadSpreadsheetProjectFilesJob;
 use App\Jobs\SyncProjectPhasesProjectJob;
 use App\Models\Formalization;
@@ -22,7 +21,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 class SpreadsheetImportService
 {
@@ -30,7 +28,7 @@ class SpreadsheetImportService
         private readonly ProfileSnapshotService $snapshotService,
         private readonly CategoryService $categoryService,
         private readonly AgentService $agentService,
-        private readonly UserService $userService,
+        private readonly SpreadsheetSupervisorResolver $supervisorResolver,
         private readonly BankResolver $bankResolver,
         private readonly CollectiveService $collectiveService,
     ) {}
@@ -182,7 +180,7 @@ class SpreadsheetImportService
             ProfileSnapshotSource::PROJECT_REGISTRATION,
         );
 
-        $supervisor = $this->resolveSupervisor($row);
+        $supervisor = $this->supervisorResolver->resolve($row, (string) $project->registration_id);
 
         $this->resolveOpening($row, $project->id, $userId, $supervisor);
         $this->resolveFormalization($row, $project->id, $userId);
@@ -219,7 +217,7 @@ class SpreadsheetImportService
         ];
     }
 
-    private function resolveOpening(array $row, int $projectId, int $userId, ?User $supervisor): Opening
+    private function resolveOpening(array $row, int $projectId, int $userId, User|false|null $supervisor): Opening
     {
         $opening = Opening::firstOrNew(['project_id' => $projectId]);
 
@@ -234,8 +232,11 @@ class SpreadsheetImportService
             'certificate_date' => $this->parseDate(trim((string) ($row['DATA DE CERTIDÃO GERADA'] ?? ''))),
             'started_at' => $this->parseDate(trim((string) ($row['DATA ABERTURA DE PROCESSO'] ?? ''))),
             'user_id' => $userId,
-            'supervisor_id' => $supervisor?->id,
         ];
+
+        if ($supervisor !== false) {
+            $attributes['supervisor_id'] = $supervisor?->id;
+        }
 
         if (array_key_exists('N° DO PROCESSO (NUP)', $row)) {
             $attributes['opening_nup'] = trim((string) (Import::normalizeNup($row['N° DO PROCESSO (NUP)']) ?? ''));
@@ -255,49 +256,6 @@ class SpreadsheetImportService
         }
 
         return $opening;
-    }
-
-    /**
-     * Resolve o usuário Fiscal pela coluna "FISCAL". Prioriza identificadores
-     * estáveis (CPF, depois matrícula) para evitar que dois fiscais com o
-     * mesmo nome sejam confundidos; "name" é só o último fallback.
-     * Cria o usuário (sem acesso ativo além da role monitoring) se não existir,
-     * com um e-mail sintético sob domínio reservado/não roteável, já que a
-     * planilha não traz e-mail do fiscal.
-     */
-    private function resolveSupervisor(array $row): ?User
-    {
-        $name = trim((string) ($row['FISCAL'] ?? ''));
-
-        if ($name === '') {
-            return null;
-        }
-
-        $cpf = DocumentNumber::normalize($row['CPF FISCAL'] ?? null);
-        $registrationNumber = trim((string) ($row['MATRICULA DO FISCAL'] ?? '')) ?: null;
-
-        // Quando a planilha traz um identificador estável, ele é a única fonte de
-        // verdade (não cai para "name" mesmo sem achar match) — dois fiscais
-        // podem ter o mesmo nome, e reaproveitar por coincidência de nome
-        // atribuiria o processo ao fiscal errado.
-        $user = match (true) {
-            $cpf !== null => User::where('cpf', $cpf)->first(),
-            $registrationNumber !== null => User::where('registration_number', $registrationNumber)->first(),
-            default => User::where('name', $name)->first(),
-        };
-
-        if ($user) {
-            return $user;
-        }
-
-        return $this->userService->create([
-            'name' => $name,
-            'email' => Str::slug($name, '.').'.'.Str::random(6).'@fiscal.invalid',
-            'password' => Str::password(32),
-            'cpf' => $cpf,
-            'registration_number' => $registrationNumber,
-            'role' => Role::MONITORING->value,
-        ]);
     }
 
     private function resolveFormalization(array $row, int $projectId, int $userId): Formalization

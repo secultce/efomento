@@ -19,8 +19,16 @@ class ImportGoogleSheetsRequest extends FormRequest
     {
         return [
             'spreadsheet_url' => ['bail', 'required', 'string', 'max:2048', function (string $attribute, mixed $value, Closure $fail) {
-                if (GoogleSheetsService::extractSpreadsheetId($value) === null) {
+                $spreadsheetId = GoogleSheetsService::extractSpreadsheetId($value);
+                if ($spreadsheetId === null) {
                     $fail('Informe um link válido do Google Sheets ou o ID da planilha.');
+
+                    return;
+                }
+
+                $error = app(GoogleSheetsService::class)->accessError($spreadsheetId);
+                if ($error !== null) {
+                    $fail($error);
                 }
             }],
             'user_id' => ['required', 'integer', 'exists:users,id'],

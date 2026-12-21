@@ -55,8 +55,11 @@ const submit = () => {
             showSnackbar(response.props.flash?.success ?? 'Sincronização iniciada em segundo plano.', 'success');
             emit('update:modelValue', false);
         },
-        onError: (errors) =>
-            showSnackbar(Object.values(errors)[0] ?? 'Não foi possível iniciar a sincronização.', 'error'),
+        onError: (errors) => {
+            const fields = form.data();
+            const generalError = Object.keys(errors).find((key) => !Object.hasOwn(fields, key));
+            if (generalError) showSnackbar(errors[generalError], 'error');
+        },
     });
 };
 </script>
