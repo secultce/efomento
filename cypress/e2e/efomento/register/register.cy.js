@@ -1,3 +1,4 @@
+import Login from '../../../pages/auth/Login.js';
 import Register from '../../../pages/groups/Register.js';
 
 describe('User registration', () => {
@@ -16,6 +17,14 @@ describe('User registration', () => {
 
             // Assert
             Register.verifyAccessDenied();
+        });
+
+        it('should redirect unauthenticated users to login', () => {
+            // Act
+            Register.visit();
+
+            // Assert
+            Login.validateUnloggedUserRedirectsToLogin();
         });
     });
 });
