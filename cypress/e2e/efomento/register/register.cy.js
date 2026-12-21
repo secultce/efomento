@@ -63,6 +63,25 @@ describe('User registration', () => {
                 // Assert
                 Register.verifyBlockedSubmission();
             });
+
+            describe('Duplicate identifiers', () => {
+                beforeEach(function () {
+                    RegisterWorkflow.registerWithIdentifiers(this.newUser);
+                    Register.open();
+                    RegisterWorkflow.fillRequired(RegisterWorkflow.newUser(this.user));
+                });
+
+                it('should reject an existing CPF', function () {
+                    // Arrange
+                    Register.fillCpf(this.newUser.cpf);
+
+                    // Act
+                    Register.submit();
+
+                    // Assert
+                    Register.verifyDuplicateCpf();
+                });
+            });
         });
     });
 });
