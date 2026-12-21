@@ -1,4 +1,6 @@
 import Login from '../../../pages/auth/Login.js';
+import Notice from '../../../pages/notice/NoticePage.js';
+import LoginWorkflow from '../../../support/workflows/LoginWorkflow.js';
 import Register from '../../../pages/groups/Register.js';
 import RegisterWorkflow from '../../../support/workflows/RegisterWorkflow.js';
 
@@ -225,6 +227,24 @@ describe('User registration', () => {
 
                 // Assert
                 RegisterWorkflow.verifyRegistration(this.newUser);
+            });
+
+            it('should allow a newly registered user to sign in', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired(this.newUser);
+                Register.submit();
+                Register.verifySuccess();
+                Register.dismissSuccess();
+                LoginWorkflow.logout();
+                Login.validateLogoutRedirectsToLoginPage();
+
+                // Act
+                LoginWorkflow.login(this.newUser.email, this.newUser.password);
+                LoginWorkflow.completeTwoFactorAuthentication();
+
+                // Assert
+                Login.verifyRedirectedToNoticesPage();
+                Notice.verifyLoggedUserDisplayedInHeader(this.newUser.name);
             });
         });
     });
