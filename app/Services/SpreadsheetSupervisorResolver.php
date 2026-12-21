@@ -59,24 +59,9 @@ class SpreadsheetSupervisorResolver
 
     private function findByCpf(string $cpf): ?User
     {
-        // Consulte as máscaras possíveis sem aplicar funções à coluna indexada.
-        [$first, $second, $third, $checkDigits] = str_split($cpf, 3);
-        $bases = [
-            $first.$second.$third,
-            "$first.$second.$third",
-            "$first $second $third",
-            "$first.$second $third",
-            "$first $second.$third",
-        ];
-        $variants = [];
-        foreach ($bases as $base) {
-            $variants[] = $base.$checkDigits;
-            $variants[] = $base.'-'.$checkDigits;
-            $variants[] = $base.' '.$checkDigits;
-        }
-
-        return User::whereIn('cpf', $variants)
-            ->orderByRaw('CASE WHEN cpf = ? THEN 0 ELSE 1 END', [$cpf])
+        return User::where('cpf', $cpf)->first() ?? User::query()
+            ->whereRaw('length(cpf) > 11')
+            ->whereRaw("regexp_replace(cpf, '[^0-9]', '', 'g') = ?", [$cpf])
             ->orderBy('id')
             ->first();
     }
