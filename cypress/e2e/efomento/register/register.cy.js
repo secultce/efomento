@@ -212,6 +212,20 @@ describe('User registration', () => {
                 RegisterWorkflow.verifyRegistration(this.newUser);
                 Register.verifyAvatar(this.newUser.email);
             });
+
+            it('should register a user after correcting a duplicate email', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired({ ...this.newUser, email: this.user.email });
+                Register.submit();
+                Register.verifyDuplicateEmail(this.newUser.name);
+
+                // Act
+                Register.replaceEmail(this.newUser.email);
+                Register.submit();
+
+                // Assert
+                RegisterWorkflow.verifyRegistration(this.newUser);
+            });
         });
     });
 });
