@@ -23,6 +23,8 @@ use Throwable;
 
 class GoogleSheetsService
 {
+    private const ACCESS_CHECK_MAX_REDIRECTS = 3;
+
     private const GVIZ_ENDPOINT = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq';
 
     /**
@@ -63,6 +65,87 @@ class GoogleSheetsService
         return preg_match('~^/spreadsheets/d/(?!e/)([a-zA-Z0-9_-]+)(?:/|$)~', $url['path'] ?? '', $matches)
             ? $matches[1]
             : null;
+    }
+
+    public function accessError(string $spreadsheetId): ?string
+    {
+        try {
+            $response = Http::timeout(10)
+                ->maxRedirects(self::ACCESS_CHECK_MAX_REDIRECTS)
+                ->get(sprintf(self::GVIZ_ENDPOINT, $spreadsheetId), ['tqx' => 'out:json', 'tq' => 'limit 1']);
+        } catch (ConnectionException $e) {
+            throw ExternalServiceException::unavailable('Google Sheets', $e);
+        }
+
+        $private = 'A planilha não está pública. No Google Sheets, compartilhe-a como "Qualquer pessoa com o link" e tente novamente.';
+        $unverified = 'Não foi possível verificar o acesso à planilha. Tente novamente em instantes.';
+
+        if (! $response->successful()) {
+            return match ($response->status()) {
+                401, 403 => $private,
+                404 => 'Planilha não encontrada. Confira o link ou o ID informado.',
+                default => throw ExternalServiceException::fromFailedResponse(
+                    'Google Sheets', $unverified, ['status' => $response->status()],
+                ),
+            };
+        }
+
+        $body = $response->body();
+        if ($response->effectiveUri()?->getHost() === 'accounts.google.com'
+            || (str_contains($response->header('Content-Type'), 'text/html')
+                && preg_match('/Fazer login - Contas do Google|Sign in - Google Accounts/i', $body))) {
+            return $private;
+        }
+
+        try {
+            $json = $this->stripSecurityPrefix($body, requireWrapper: true);
+        } catch (RuntimeException) {
+            return $unverified;
+        }
+
+        // Preserve a diferença entre objetos e listas vazias do GViz.
+        $payload = json_decode($json);
+        $status = $payload->status ?? null;
+        if ($status === 'error') {
+            $errors = is_array($payload->errors ?? null) ? $payload->errors : [];
+
+            return in_array('access_denied', array_column($errors, 'reason'), true) ? $private : $unverified;
+        }
+
+        if (! in_array($status, ['ok', 'warning'], true) || ! $this->isValidGvizTable($payload->table ?? null)) {
+            return $unverified;
+        }
+
+        return null;
+    }
+
+    private function isValidGvizTable(mixed $table): bool
+    {
+        if (! is_array($table->cols ?? null) || ! is_array($table->rows ?? null)) {
+            return false;
+        }
+
+        foreach ($table->cols as $column) {
+            if (! is_object($column) || ! is_string($column->label ?? '') || ! is_string($column->id ?? '')) {
+                return false;
+            }
+        }
+
+        foreach ($table->rows as $row) {
+            if (! is_array($row->c ?? null)) {
+                return false;
+            }
+
+            foreach ($row->c as $cell) {
+                // O GViz representa células vazias com null ou {"v": null}.
+                if ($cell !== null && (! is_object($cell) || ! property_exists($cell, 'v')
+                    || ($cell->v !== null && ! is_scalar($cell->v)))) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -698,11 +781,15 @@ class GoogleSheetsService
     /**
      * Strips the /*O_o*\/\ngoogle.visualization.Query.setResponse(...); wrapper.
      */
-    private function stripSecurityPrefix(string $raw): string
+    private function stripSecurityPrefix(string $raw, bool $requireWrapper = false): string
     {
         // Extract JSON from inside the outer setResponse( ... ) call.
         if (preg_match('/google\.visualization\.Query\.setResponse\((.*)\);?\s*$/s', $raw, $matches)) {
             return $matches[1];
+        }
+
+        if ($requireWrapper) {
+            throw new RuntimeException('Invalid Google Sheets response wrapper.');
         }
 
         // Fallback: try to find the first '{' and last '}' in the string.

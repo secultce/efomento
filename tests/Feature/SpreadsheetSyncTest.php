@@ -33,6 +33,8 @@ class SpreadsheetSyncTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const PUBLIC_SHEET = 'google.visualization.Query.setResponse({"status":"ok","table":{"cols":[],"rows":[]}});';
+
     private function admin(): User
     {
         Role::findOrCreate('super_admin', 'web');
@@ -46,6 +48,7 @@ class SpreadsheetSyncTest extends TestCase
     {
         Queue::fake();
         Http::preventStrayRequests();
+        Http::fake(['docs.google.com/*' => Http::response(self::PUBLIC_SHEET)]);
         $admin = $this->admin();
         $responsible = User::factory()->create();
         $notice = Notice::factory()->create();
@@ -63,7 +66,7 @@ class SpreadsheetSyncTest extends TestCase
             && $job->fallbackNoticeId === $notice->id
             && $job->triggeredByUserId === $admin->id);
         Queue::assertPushed(ImportGoogleSheetsJob::class, 1);
-        Http::assertNothingSent();
+        Http::assertSentCount(1);
     }
 
     public function test_guests_cannot_import_or_list_users(): void
@@ -78,6 +81,7 @@ class SpreadsheetSyncTest extends TestCase
     public function test_import_can_be_queued_without_a_fallback_edital(array $fallback): void
     {
         Queue::fake();
+        Http::fake(['docs.google.com/*' => Http::response(self::PUBLIC_SHEET)]);
         $admin = $this->admin();
 
         $this->actingAs($admin)->post(route('spreadsheets.sync'), [
@@ -110,14 +114,14 @@ class SpreadsheetSyncTest extends TestCase
         ];
 
         Http::fake(['docs.google.com/*' => function ($request) use ($opening) {
-            $row = $request['sheet'] === 'Abertura'
+            $row = ($request->data()['sheet'] ?? null) === 'Abertura'
                 ? $opening
                 : ['CÓDIGO INSCRIÇÃO MAPAS' => 'on-123456'];
 
-            return Http::response(['table' => [
+            return Http::response('google.visualization.Query.setResponse('.json_encode(['status' => 'ok', 'table' => [
                 'cols' => array_map(fn ($label) => ['label' => $label], array_keys($row)),
                 'rows' => [['c' => array_map(fn ($value) => ['v' => $value], array_values($row))]],
-            ]]);
+            ]]).');');
         }]);
 
         $this->actingAs($admin)->post(route('spreadsheets.sync'), [
@@ -129,7 +133,9 @@ class SpreadsheetSyncTest extends TestCase
         $job->handle(app(GoogleSheetsService::class), app(Notify::class));
 
         $this->assertDatabaseHas('projects', ['registration_id' => '123456', 'notice_id' => $notice->id]);
-        Http::assertSentCount(4);
+        Http::assertSentCount(5);
+        Http::assertSent(fn ($request) => ! isset($request['sheet']) && $request['tq'] === 'limit 1');
+        Http::assertNotSent(fn ($request) => isset($request['sheet'], $request['tq']));
         Queue::assertPushed(LoadSpreadsheetProjectFilesJob::class);
         $projectId = Project::where('registration_id', '123456')->value('id');
         Queue::assertPushedOn('details', SyncProjectPhasesProjectJob::class, fn ($job) => $job->projectId === $projectId);
@@ -335,12 +341,7 @@ class SpreadsheetSyncTest extends TestCase
         return [['M-1'], [null]];
     }
 
-    public static function storedCpfFormats(): array
-    {
-        return [...self::partiallyFormattedCpfs(), ['111.44477735'], ['111444.777-35']];
-    }
-
-    #[DataProvider('storedCpfFormats')]
+    #[DataProvider('partiallyFormattedCpfs')]
     public function test_partial_cpf_in_database_prevents_copying_it_to_another_registration(string $cpf): void
     {
         $owner = User::factory()->create(['cpf' => $cpf, 'registration_number' => 'M-1']);
@@ -495,19 +496,20 @@ class SpreadsheetSyncTest extends TestCase
     }
 
     #[DataProvider('partiallyFormattedCpfs')]
-    public function test_partial_cpf_mask_takes_precedence_over_name(string $cpf): void
+    public function test_partial_cpf_mask_takes_precedence_over_name_and_registration(string $cpf): void
     {
-        User::factory()->create(['name' => 'Fiscal da Planilha', 'cpf' => '52998224725']);
+        User::factory()->create(['name' => 'Fiscal da Planilha', 'cpf' => '52998224725', 'registration_number' => 'M-2']);
         $fiscal = User::factory()->create(['name' => 'Fiscal cadastrado', 'cpf' => '11144477735']);
 
-        $project = $this->importSupervisorRow(['CPF FISCAL' => $cpf]);
-
-        $this->assertSame($fiscal->id, $this->supervisorIdOf($project));
+        foreach ([null, 'M-2'] as $registration) {
+            $project = $this->importSupervisorRow(['CPF FISCAL' => $cpf, 'MATRICULA DO FISCAL' => $registration]);
+            $this->assertSame($fiscal->id, $this->supervisorIdOf($project));
+        }
     }
 
     public static function partiallyFormattedCpfs(): array
     {
-        return [['111444777-35'], ['111.444.77735'], ['111 444 777 35']];
+        return [['111444777-35'], ['111.444.77735'], ['111 444 777 35'], ['111.44477735'], ['111444.777-35']];
     }
 
     public function test_invalid_cpf_without_registration_never_links_by_name_or_replaces_a_supervisor(): void
@@ -622,6 +624,143 @@ class SpreadsheetSyncTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    #[DataProvider('inaccessibleSpreadsheets')]
+    public function test_inaccessible_spreadsheet_is_rejected_before_queueing(array $responses, string $message): void
+    {
+        Queue::fake();
+        Http::preventStrayRequests();
+        Http::fake(array_map(fn (array $response) => Http::response(...$response), $responses));
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('spreadsheets.sync'), [
+            'spreadsheet_url' => 'sheet-id',
+            'user_id' => $admin->id,
+        ])->assertSessionHasErrors(['spreadsheet_url' => $message]);
+
+        Queue::assertNothingPushed();
+    }
+
+    public static function inaccessibleSpreadsheets(): array
+    {
+        $private = 'A planilha não está pública. No Google Sheets, compartilhe-a como "Qualquer pessoa com o link" e tente novamente.';
+        $unverified = 'Não foi possível verificar o acesso à planilha. Tente novamente em instantes.';
+        $loginPage = ['<html>Fazer login - Contas do Google</html>', 200, ['Content-Type' => 'text/html']];
+
+        return [
+            'privada' => [['docs.google.com/*' => ['', 401]], $private],
+            'acesso negado' => [['docs.google.com/*' => ['', 403]], $private],
+            'redireciona para login' => [[
+                'docs.google.com/*' => ['', 302, ['Location' => 'https://accounts.google.com/ServiceLogin']],
+                'accounts.google.com/*' => $loginPage,
+            ], $private],
+            'página html com status 200' => [['docs.google.com/*' => $loginPage], $private],
+            'erro do gviz com status 200' => [['docs.google.com/*' => [
+                'google.visualization.Query.setResponse({"status":"error","errors":[{"reason":"access_denied"}]});',
+            ]], $private],
+            'consulta inválida' => [['docs.google.com/*' => [
+                'google.visualization.Query.setResponse({"status":"error","errors":[{"reason":"invalid_query"}]});',
+            ]], $unverified],
+            'html sem login' => [['docs.google.com/*' => ['<html>Maintenance</html>', 200, ['Content-Type' => 'text/html']]], $unverified],
+            'colunas inválidas' => [['docs.google.com/*' => [
+                'google.visualization.Query.setResponse({"status":"ok","table":{"cols":"bad","rows":[]}});',
+            ]], $unverified],
+            'linhas inválidas' => [['docs.google.com/*' => [
+                'google.visualization.Query.setResponse({"status":"ok","table":{"cols":[],"rows":{}}});',
+            ]], $unverified],
+            'coluna nula' => [['docs.google.com/*' => [
+                'google.visualization.Query.setResponse({"status":"ok","table":{"cols":[null],"rows":[]}});',
+            ]], $unverified],
+            'rótulo inválido' => [['docs.google.com/*' => [
+                'google.visualization.Query.setResponse({"status":"ok","table":{"cols":[{"label":[]}],"rows":[]}});',
+            ]], $unverified],
+            'linha nula' => [['docs.google.com/*' => [
+                'google.visualization.Query.setResponse({"status":"ok","table":{"cols":[],"rows":[null]}});',
+            ]], $unverified],
+            'células inválidas' => [['docs.google.com/*' => [
+                'google.visualization.Query.setResponse({"status":"ok","table":{"cols":[{"id":"A"}],"rows":[{"c":["bad"]}]}});',
+            ]], $unverified],
+            'tabela incompleta' => [['docs.google.com/*' => [
+                'google.visualization.Query.setResponse({"status":"ok","table":{"cols":[]}});',
+            ]], $unverified],
+            'erro com espaços e tabela' => [['docs.google.com/*' => [
+                'google.visualization.Query.setResponse({"status": "error", "table":{"cols":[],"rows":[]}});',
+            ]], $unverified],
+            'resposta truncada' => [['docs.google.com/*' => ['google.visualization.Query.setResponse({']], $unverified],
+            'chamada incompleta com JSON válido' => [['docs.google.com/*' => [
+                'google.visualization.Query.setResponse({"status":"ok","table":{"cols":[],"rows":[]}}',
+            ]], $unverified],
+            'sem status' => [['docs.google.com/*' => [
+                'google.visualization.Query.setResponse({"table":{"cols":[],"rows":[]}});',
+            ]], $unverified],
+            'sem tabela' => [['docs.google.com/*' => ['google.visualization.Query.setResponse({"status":"ok"});']], $unverified],
+            'inexistente' => [['docs.google.com/*' => ['', 404]], 'Planilha não encontrada. Confira o link ou o ID informado.'],
+        ];
+    }
+
+    public function test_public_spreadsheet_with_empty_cells_is_accepted(): void
+    {
+        Queue::fake();
+        Http::fake(['docs.google.com/*' => Http::response(
+            'google.visualization.Query.setResponse({"status":"ok","table":{"cols":[{"id":"A"},{"label":"B"}],"rows":[{"c":[null,{"v":null}]}]}});'
+        )]);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('spreadsheets.sync'), [
+            'spreadsheet_url' => 'sheet-id',
+            'user_id' => $admin->id,
+        ])->assertSessionHasNoErrors();
+
+        Queue::assertPushed(ImportGoogleSheetsJob::class, 1);
+    }
+
+    public function test_public_spreadsheet_behind_redirect_is_accepted(): void
+    {
+        Queue::fake();
+        Http::preventStrayRequests();
+        Http::fake([
+            'docs.google.com/spreadsheets/d/sheet-id/*' => Http::response('', 307, ['Location' => 'https://docs.google.com/u/0/spreadsheets/d/sheet-id/gviz/tq']),
+            'docs.google.com/u/0/*' => Http::response(self::PUBLIC_SHEET),
+        ]);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('spreadsheets.sync'), [
+            'spreadsheet_url' => 'sheet-id',
+            'user_id' => $admin->id,
+        ])->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        Queue::assertPushed(ImportGoogleSheetsJob::class, 1);
+    }
+
+    public function test_redirect_loop_during_access_check_stops_and_does_not_queue(): void
+    {
+        Queue::fake();
+        Http::preventStrayRequests();
+        Http::fake(['docs.google.com/*' => Http::response('', 302, ['Location' => 'https://docs.google.com/loop'])]);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('spreadsheets.sync'), [
+            'spreadsheet_url' => 'sheet-id',
+            'user_id' => $admin->id,
+        ])->assertSessionHasErrors(['message' => 'Não foi possível se comunicar com Google Sheets. Tente novamente em instantes.']);
+
+        Queue::assertNothingPushed();
+        $this->assertLessThanOrEqual(5, Http::recorded()->count());
+    }
+
+    public function test_google_unavailable_during_access_check_does_not_queue_an_import(): void
+    {
+        Queue::fake();
+        Http::fake(['docs.google.com/*' => Http::failedConnection()]);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('spreadsheets.sync'), [
+            'spreadsheet_url' => 'sheet-id',
+            'user_id' => $admin->id,
+        ])->assertSessionHasErrors(['message' => 'Não foi possível se comunicar com Google Sheets. Tente novamente em instantes.']);
+
+        Queue::assertNothingPushed();
+    }
+
     public function test_user_list_contains_only_picker_fields(): void
     {
         $admin = $this->admin();
@@ -633,6 +772,7 @@ class SpreadsheetSyncTest extends TestCase
     public function test_deleted_edital_cannot_be_used_as_fallback(): void
     {
         Queue::fake();
+        Http::fake(['docs.google.com/*' => Http::response(self::PUBLIC_SHEET)]);
         $admin = $this->admin();
         $notice = Notice::factory()->create();
         $notice->delete();
