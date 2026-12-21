@@ -216,9 +216,11 @@ class SpreadsheetImportService
             $user = $cpf !== null ? User::where('cpf', $cpf)->first() : null;
 
             if (! $user && $registrationNumber !== null) {
-                $user = User::where('registration_number', $registrationNumber)->first();
+                $user = User::where('registration_number', $registrationNumber)
+                    ->lockForUpdate()
+                    ->first();
 
-                if ($user && $cpf !== null) {
+                if ($user && $cpf !== null && $user->cpf !== $cpf) {
                     if ($user->cpf !== null) {
                         Log::warning('spreadsheet.import.supervisor_registration_conflict', [
                             'registration_id' => $this->extractRegistrationId(trim((string) ($row['LINK FICHA DE INSCRIÇÃO'] ?? ''))),
