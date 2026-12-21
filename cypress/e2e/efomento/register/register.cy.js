@@ -93,6 +93,14 @@ describe('User registration', () => {
                     Register.verifyDuplicateRegistration();
                 });
             });
+
+            it('should require name, email, password, confirmation and role', function () {
+                // Act
+                Register.submit();
+
+                // Assert
+                Register.verifyRequiredFields();
+            });
         });
     });
 });
