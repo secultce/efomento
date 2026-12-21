@@ -199,6 +199,19 @@ describe('User registration', () => {
                 RegisterWorkflow.verifyRegistration(this.newUser);
                 Register.verifyAvatar(this.newUser.email);
             });
+
+            it('should register a user with a valid profile photo', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired(this.newUser);
+                Register.selectPhoto(this.user.photo);
+
+                // Act
+                Register.submit();
+
+                // Assert
+                RegisterWorkflow.verifyRegistration(this.newUser);
+                Register.verifyAvatar(this.newUser.email);
+            });
         });
     });
 });
