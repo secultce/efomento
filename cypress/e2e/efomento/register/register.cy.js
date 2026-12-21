@@ -101,6 +101,14 @@ describe('User registration', () => {
                 // Assert
                 Register.verifyRequiredFields();
             });
+
+            it('should format the CPF as the user types', function () {
+                // Act
+                Register.fillCpf(this.user.cpf);
+
+                // Assert
+                Register.verifyCpf(this.user.formattedCpf);
+            });
         });
     });
 });
