@@ -51,6 +51,18 @@ describe('User registration', () => {
                 // Assert
                 Register.verifyShortPassword();
             });
+
+            it('should prevent registration when passwords do not match', function () {
+                // Arrange
+                Register.watchSubmissions();
+                RegisterWorkflow.fillRequired(this.newUser, this.user.invalidPassword);
+
+                // Act
+                Register.submit();
+
+                // Assert
+                Register.verifyBlockedSubmission();
+            });
         });
     });
 });
