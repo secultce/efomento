@@ -144,6 +144,21 @@ describe('User registration', () => {
                 // Assert
                 Register.verifyInvalidEmail();
             });
+
+            it('should reject photos over 10 MB before upload', function () {
+                // Arrange
+                const photo = {
+                    contents: Cypress.Buffer.alloc(10 * 1024 * 1024 + 1),
+                    fileName: 'large.png',
+                    mimeType: 'image/png',
+                };
+
+                // Act
+                Register.selectPhoto(photo);
+
+                // Assert
+                Register.verifyOversizedPhotoRejected();
+            });
         });
     });
 });
