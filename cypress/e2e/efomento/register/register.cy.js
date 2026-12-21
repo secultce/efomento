@@ -1,5 +1,6 @@
 import Login from '../../../pages/auth/Login.js';
 import Register from '../../../pages/groups/Register.js';
+import RegisterWorkflow from '../../../support/workflows/RegisterWorkflow.js';
 
 describe('User registration', () => {
     beforeEach(() => {
@@ -25,6 +26,31 @@ describe('User registration', () => {
 
             // Assert
             Login.validateUnloggedUserRedirectsToLogin();
+        });
+    });
+
+    describe('Registration form', () => {
+        beforeEach(() => {
+            cy.loginByRole('administrator');
+            cy.fixture('users')
+                .its('fomentation')
+                .as('user')
+                .then((user) => RegisterWorkflow.newUser(user))
+                .as('newUser');
+            RegisterWorkflow.openRegistration();
+        });
+
+        describe('Field validation', () => {
+            it('should reject a password shorter than the minimum length', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired({ ...this.newUser, password: this.user.invalidPassword });
+
+                // Act
+                Register.submit();
+
+                // Assert
+                Register.verifyShortPassword();
+            });
         });
     });
 });
