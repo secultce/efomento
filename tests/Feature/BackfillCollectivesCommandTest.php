@@ -214,4 +214,52 @@ class BackfillCollectivesCommandTest extends TestCase
         $this->assertSame($copies, $collective->profileSnapshots()->count());
         $this->assertSoftDeleted('agents', ['id' => $cnpjAgent->id]);
     }
+
+    public function test_snapshots_with_same_key_but_different_contact_are_both_kept(): void
+    {
+        foreach (['primeiro@instituto.test', 'segundo@instituto.test'] as $email) {
+            $agent = Agent::factory()->create();
+            ProfileSnapshot::factory()->create([
+                'object_id' => $agent->id,
+                'object_type' => 'agent',
+                'cpf_cnpj' => self::CNPJ,
+                'source' => ProfileSnapshotSource::AGENT_UPDATE,
+                'recorded_at' => '2026-01-01 10:00:00',
+                'email' => $email,
+            ]);
+        }
+
+        $this->artisan('app:backfill-collectives')->assertSuccessful();
+        $this->artisan('app:backfill-collectives')->assertSuccessful();
+
+        $this->assertSame(
+            ['primeiro@instituto.test', 'segundo@instituto.test'],
+            Collective::sole()->profileSnapshots()->orderBy('email')->pluck('email')->all()
+        );
+    }
+
+    public function test_project_pointing_to_the_agent_but_with_another_current_cnpj_is_not_linked(): void
+    {
+        $cnpjAgent = $this->cnpjAgent();
+        $project = Project::factory()->create(['agent_id' => $cnpjAgent->id]);
+        ProfileSnapshot::factory()->forProject()->create([
+            'object_id' => $project->id,
+            'cpf_cnpj' => '99888777000166',
+        ]);
+
+        $this->artisan('app:backfill-collectives')->assertSuccessful();
+
+        $this->assertNull($project->fresh()->collective_id);
+        $this->assertNotSoftDeleted('agents', ['id' => $cnpjAgent->id]);
+    }
+
+    public function test_formatted_cnpj_in_legacy_snapshot_reuses_the_same_collective(): void
+    {
+        $this->cnpjAgent('11.222.333/0001-81');
+        $this->cnpjAgent();
+
+        $this->artisan('app:backfill-collectives')->assertSuccessful();
+
+        $this->assertSame(1, Collective::count());
+    }
 }

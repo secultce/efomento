@@ -7,6 +7,7 @@ use App\Models\Collective;
 use App\Models\ProfileSnapshot;
 use App\Models\Project;
 use App\Support\DocumentNumber;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -168,19 +169,23 @@ class CollectiveBackfillService
      */
     private function matchedProjects(int $agentId, string $cnpj)
     {
-        $byDocument = $this->projectIdsWithCurrentCnpj($cnpj);
+        $current = $this->currentProjectDocuments();
+
+        $byDocument = array_keys(array_filter($current, fn (?string $document) => $document === $cnpj));
 
         return Project::withTrashed()
             ->where(fn ($q) => $q->where('agent_id', $agentId)->orWhereIn('id', $byDocument))
-            ->get();
+            ->get()
+            // Projeto cujo CNPJ vigente é outro não pertence a este coletivo, mesmo apontando para o agente.
+            ->reject(fn (Project $project) => isset($current[$project->id]) && $current[$project->id] !== $cnpj);
     }
 
     /**
-     * Projetos cujo snapshot mais recente (o vigente) tem este CNPJ; um CNPJ antigo não basta.
+     * CNPJ vigente (snapshot mais recente com CNPJ válido) de cada projeto que tem snapshot. [project_id => cnpj|null]
      *
-     * @return array<int, int>
+     * @return array<int, string|null>
      */
-    private function projectIdsWithCurrentCnpj(string $cnpj): array
+    private function currentProjectDocuments(): array
     {
         $rows = DB::select(
             'select distinct on (object_id) object_id, cpf_cnpj from profile_snapshots
@@ -188,10 +193,13 @@ class CollectiveBackfillService
             [(new Project)->getMorphClass()]
         );
 
-        return collect($rows)
-            ->filter(fn ($row) => DocumentNumber::normalize($row->cpf_cnpj) === $cnpj)
-            ->pluck('object_id')
-            ->all();
+        $documents = [];
+
+        foreach ($rows as $row) {
+            $documents[(int) $row->object_id] = DocumentNumber::isCnpj($row->cpf_cnpj) ? DocumentNumber::normalize($row->cpf_cnpj) : null;
+        }
+
+        return $documents;
     }
 
     /**
@@ -206,7 +214,7 @@ class CollectiveBackfillService
     {
         $id = ProfileSnapshot::query()
             ->where('object_type', (new Collective)->getMorphClass())
-            ->where('cpf_cnpj', $cnpj)
+            ->whereRaw("regexp_replace(coalesce(cpf_cnpj, ''), '\\D', '', 'g') = ?", [$cnpj])
             ->orderByDesc('recorded_at')
             ->value('object_id');
 
@@ -221,13 +229,7 @@ class CollectiveBackfillService
             ->get();
 
         foreach ($snapshots as $snapshot) {
-            $exists = ProfileSnapshot::query()
-                ->where('object_type', $collective->getMorphClass())
-                ->where('object_id', $collective->id)
-                ->where('recorded_at', $snapshot->recorded_at)
-                ->where('source', $snapshot->source->value)
-                ->where('cpf_cnpj', $snapshot->cpf_cnpj)
-                ->exists();
+            $exists = $this->identicalSnapshotExists($collective, $snapshot);
 
             if ($move) {
                 // Uma execução anterior pode ter deixado a cópia no coletivo: não duplica, apenas descarta o original.
@@ -245,5 +247,24 @@ class CollectiveBackfillService
                 $copy->save();
             }
         }
+    }
+
+    /**
+     * Só uma cópia idêntica (todos os campos de dados) conta como duplicata; snapshots que diferem em
+     * contato, endereço etc. são históricos distintos e precisam ser preservados.
+     */
+    private function identicalSnapshotExists(Collective $collective, ProfileSnapshot $snapshot): bool
+    {
+        $query = ProfileSnapshot::query()
+            ->where('object_type', $collective->getMorphClass())
+            ->where('object_id', $collective->id);
+
+        $ignored = ['id', 'object_type', 'object_id', 'created_at', 'updated_at'];
+
+        foreach (Arr::except($snapshot->getAttributes(), $ignored) as $column => $value) {
+            $value === null ? $query->whereNull($column) : $query->where($column, $value);
+        }
+
+        return $query->exists();
     }
 }

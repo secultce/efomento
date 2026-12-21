@@ -106,7 +106,7 @@ class CollectiveService
     private function findByDocument(string $document): ?Collective
     {
         $collectiveId = ProfileSnapshot::query()
-            ->where('cpf_cnpj', $document)
+            ->whereRaw("regexp_replace(coalesce(cpf_cnpj, ''), '\\D', '', 'g') = ?", [$document])
             ->where('object_type', (new Collective)->getMorphClass())
             ->orderByDesc('recorded_at')
             ->value('object_id');
