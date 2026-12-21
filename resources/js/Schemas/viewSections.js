@@ -7,6 +7,7 @@ import {
     getLegalType,
     getBudgetAllocation,
     getFullAddress,
+    getCollectiveFullAddress,
 } from './schemaUtils';
 
 const { addDaysTo, getDate, daysBetween, daysBetweenDates, formatDate } = useDate();
@@ -121,6 +122,21 @@ export const viewSections = [
             { label: 'Categoria de inscrição', key: 'category.name' },
             { label: 'Título do projeto', key: 'title_project' },
             { label: 'N° da inscrição', key: 'number' },
+        ],
+    },
+    {
+        key: 'collectiveProject',
+        tabs: ['opening'],
+        title: 'Dados do coletivo (pessoa jurídica)',
+        fields: [
+            { label: 'Razão social', key: 'collective.name' },
+            { label: 'CNPJ', compute: getCpfCnpj('collective.latest_snapshot.cpf_cnpj') },
+            { label: 'E-mail', key: 'collective.latest_snapshot.email' },
+            { label: 'Telefone', key: 'collective.latest_snapshot.phone' },
+            { label: 'Endereço completo', compute: getCollectiveFullAddress },
+            { label: 'CEP', key: 'collective.latest_snapshot.postal_code' },
+            { label: 'Município', key: 'collective.latest_snapshot.city' },
+            { label: 'Macrorregião', key: 'collective.latest_snapshot.macroregion' },
         ],
     },
     {
