@@ -14,7 +14,8 @@ class AgentService
     ): ?Agent {
         $document = DocumentNumber::normalize($document);
 
-        if (! $document) {
+        // CNPJ pertence ao agente coletivo (CollectiveService), nunca a um Agent individual.
+        if (! $document || DocumentNumber::isCnpj($document)) {
             return null;
         }
 

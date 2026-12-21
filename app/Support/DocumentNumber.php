@@ -14,4 +14,14 @@ class DocumentNumber
 
         return in_array(strlen($digits), [11, 14]) ? $digits : null;
     }
+
+    public static function isCpf(?string $value): bool
+    {
+        return strlen((string) self::normalize($value)) === 11;
+    }
+
+    public static function isCnpj(?string $value): bool
+    {
+        return strlen((string) self::normalize($value)) === 14;
+    }
 }
