@@ -7,7 +7,6 @@ use App\Enums\AgentStatus;
 use App\Enums\DisabilityType;
 use App\Enums\ProfileSnapshotSource;
 use App\Enums\ReportStatus;
-use App\Enums\Role;
 use App\Jobs\LoadSpreadsheetProjectFilesJob;
 use App\Jobs\SyncProjectPhasesProjectJob;
 use App\Models\Formalization;
@@ -21,7 +20,6 @@ use App\Support\Import;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 class SpreadsheetImportService
 {
@@ -29,7 +27,7 @@ class SpreadsheetImportService
         private readonly ProfileSnapshotService $snapshotService,
         private readonly CategoryService $categoryService,
         private readonly AgentService $agentService,
-        private readonly UserService $userService,
+        private readonly SpreadsheetSupervisorResolver $supervisorResolver,
         private readonly BankResolver $bankResolver,
     ) {}
 
@@ -108,7 +106,7 @@ class SpreadsheetImportService
                 ProfileSnapshotSource::PROJECT_REGISTRATION,
             );
 
-            $supervisor = $this->resolveSupervisor($row);
+            $supervisor = $this->supervisorResolver->resolve($row, $registrationId);
 
             $this->resolveOpening($row, $project->id, $userId, $supervisor);
             $this->resolveFormalization($row, $project->id, $userId);
@@ -185,70 +183,6 @@ class SpreadsheetImportService
         }
 
         return $opening;
-    }
-
-    /**
-     * Identifica o fiscal por CPF ou matrícula. O nome serve apenas para o cadastro.
-     * Retorna false para preservar o vínculo atual e null quando a coluna FISCAL está vazia.
-     */
-    private function resolveSupervisor(array $row): User|false|null
-    {
-        $name = trim((string) ($row['FISCAL'] ?? ''));
-
-        if ($name === '') {
-            return null;
-        }
-
-        $cpf = DocumentNumber::fromSpreadsheet($row['CPF FISCAL'] ?? null);
-        if ($cpf !== null && strlen($cpf) !== 11) {
-            $cpf = null;
-        }
-
-        $registrationNumber = trim((string) ($row['MATRICULA DO FISCAL'] ?? '')) ?: null;
-
-        if ($cpf === null && $registrationNumber === null) {
-            return false;
-        }
-
-        $user = null;
-        if ($cpf !== null) {
-            $maskedCpf = preg_replace('/^(\d{3})(\d{3})(\d{3})(\d{2})$/', '$1.$2.$3-$4', $cpf);
-            $user = User::whereIn('cpf', [$cpf, $maskedCpf])
-                ->orderByRaw('CASE WHEN cpf = ? THEN 0 ELSE 1 END', [$cpf])
-                ->first();
-        }
-
-        if (! $user && $registrationNumber !== null) {
-            $user = User::where('registration_number', $registrationNumber)
-                ->lockForUpdate()
-                ->first();
-
-            if ($user && $cpf !== null && DocumentNumber::normalize($user->cpf) !== $cpf) {
-                if ($user->cpf !== null) {
-                    Log::warning('spreadsheet.import.supervisor_registration_conflict', [
-                        'registration_id' => $this->extractRegistrationId(trim((string) ($row['LINK FICHA DE INSCRIÇÃO'] ?? ''))),
-                    ]);
-
-                    return false;
-                }
-
-                $user->cpf = $cpf;
-                $user->save();
-            }
-        }
-
-        if ($user) {
-            return $user;
-        }
-
-        return $this->userService->create([
-            'name' => $name,
-            'email' => Str::slug($name, '.').'.'.Str::random(6).'@fiscal.invalid',
-            'password' => Str::password(32),
-            'cpf' => $cpf,
-            'registration_number' => $registrationNumber,
-            'role' => Role::MONITORING->value,
-        ]);
     }
 
     private function resolveFormalization(array $row, int $projectId, int $userId): Formalization
