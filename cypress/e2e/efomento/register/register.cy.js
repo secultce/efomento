@@ -81,6 +81,17 @@ describe('User registration', () => {
                     // Assert
                     Register.verifyDuplicateCpf();
                 });
+
+                it('should reject an existing registration number', function () {
+                    // Arrange
+                    Register.fillRegistration(this.newUser.registrationNumber);
+
+                    // Act
+                    Register.submit();
+
+                    // Assert
+                    Register.verifyDuplicateRegistration();
+                });
             });
         });
     });
