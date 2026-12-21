@@ -17,10 +17,17 @@ class MapasClient
 {
     private const SERVICE_NAME = 'Mapas Cultural';
 
+    /** Valor de `type.id` de um agente coletivo no Mapas (1 = individual). */
+    public const AGENT_TYPE_COLLECTIVE = 2;
+
     private const AGENT_SELECT_FIELDS = [
         'id',
         'name',
+        'type',
+        'nomeCompleto',
         'cpf',
+        'cnpj',
+        'documento',
         'genero',
         'orientacaoSexual',
         'raca',
@@ -105,9 +112,27 @@ class MapasClient
         );
     }
 
+    /**
+     * Agente da relação "Instituição responsável" da inscrição (pessoa jurídica), ou null
+     * quando o slot não está preenchido. Os slots de `registration.agentRelations` são fixos
+     * e só trazem a chave `agent` quando preenchidos; não há campo de grupo, só o `label`.
+     */
+    public function institutionAgent(array $registrationDetails): ?array
+    {
+        $relation = collect(data_get($registrationDetails, 'registration.agentRelations', []))
+            ->first(fn ($relation) => filled(data_get($relation, 'agent.id'))
+                && str((string) data_get($relation, 'label'))->ascii()->lower()->contains('instituicao'));
+
+        if (! $relation) {
+            return null;
+        }
+
+        return $this->agentById((int) data_get($relation, 'agent.id'));
+    }
+
     public function agentById(int $agentId): array
     {
-        $key = "mapas:agent:{$agentId}";
+        $key = "mapas:agent:v3:{$agentId}";
 
         $cached = Cache::get($key);
 

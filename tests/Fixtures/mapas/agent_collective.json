@@ -1,0 +1,22 @@
+{
+    "id": 600200,
+    "name": "Instituto Exemplo Cultural",
+    "type": {
+        "id": 2,
+        "name": "Coletivo"
+    },
+    "nomeCompleto": "Instituto Exemplo Cultural Ltda",
+    "cpf": null,
+    "cnpj": "11.222.333/0001-81",
+    "emailPrivado": "contato@instituto.example",
+    "En_CEP": "60000-000",
+    "En_Nome_Logradouro": "Rua Fictícia",
+    "En_Num": "100",
+    "En_Complemento": "Sala 1",
+    "En_Bairro": "Centro",
+    "En_Municipio": "Fortaleza",
+    "En_Estado": "CE",
+    "telefone1": "(85) 90000-0000",
+    "telefone2": null,
+    "emailPublico": null
+}
