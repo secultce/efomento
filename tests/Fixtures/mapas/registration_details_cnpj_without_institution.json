@@ -1,0 +1,38 @@
+{
+    "registration": {
+        "id": 9000001,
+        "opportunity": {
+            "id": 7784,
+            "name": "Edital Fictício"
+        },
+        "projectName": "Projeto Fictício",
+        "number": "on-9000001",
+        "category": "Categoria Fictícia",
+        "owner": {
+            "id": 500100,
+            "name": "Maria Exemplo da Silva",
+            "lockedFields": [],
+            "singleUrl": "https://mapas.test/agente/500100/"
+        },
+        "agentRelations": [
+            {
+                "label": "Instituição responsável",
+                "description": "Agente pessoa jurídica com cadastro dos campos Razão Social, CNPJ e Responsável Legal"
+            },
+            {
+                "label": "Coletivo",
+                "description": "Agente coletivo sem CNPJ, com os campos Nome ou Razão Social e Responsável Legal"
+            }
+        ],
+        "files": [],
+        "consolidatedResult": "10",
+        "singleUrl": "https://mapas.test/inscricao/9000001/",
+        "editUrl": "https://mapas.test/inscricao/9000001/",
+        "evaluationResultValue": "10",
+        "evaluationResultString": "10",
+        "alreadyBonusFields": [],
+        "status": 10
+    },
+    "fields": [],
+    "fileConfigurations": []
+}

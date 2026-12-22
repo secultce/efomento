@@ -2,8 +2,7 @@ import { useMask } from '@/Composables/useMask';
 
 const { maskProcessNumber } = useMask();
 
-export function getFullAddress(project) {
-    const s = project?.agent?.latest_snapshot;
+function formatSnapshotAddress(s) {
     if (!s) return null;
 
     const hasDetailedAddress = [s.number, s.complement, s.postal_code, s.neighborhood].some((val) =>
@@ -17,6 +16,14 @@ export function getFullAddress(project) {
     return [s.street, s.number, s.complement, s.neighborhood, s.city, s.state, s.postal_code]
         .filter(Boolean)
         .join(', ');
+}
+
+export function getFullAddress(project) {
+    return formatSnapshotAddress(project?.agent?.latest_snapshot);
+}
+
+export function getCollectiveFullAddress(project) {
+    return formatSnapshotAddress(project?.collective?.latest_snapshot);
 }
 
 export function getInstallmentJustification(project) {
@@ -38,6 +45,8 @@ export function getCurrentInstallment(project) {
 }
 
 export function getLegalType(project) {
+    if (project?.collective) return 'PESSOA JURÍDICA';
+
     const cpfCnpj = project?.agent?.latest_snapshot?.cpf_cnpj;
 
     if (!cpfCnpj) return null;

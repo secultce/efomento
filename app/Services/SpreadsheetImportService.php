@@ -7,7 +7,6 @@ use App\Enums\AgentStatus;
 use App\Enums\DisabilityType;
 use App\Enums\ProfileSnapshotSource;
 use App\Enums\ReportStatus;
-use App\Enums\Role;
 use App\Jobs\LoadSpreadsheetProjectFilesJob;
 use App\Jobs\SyncProjectPhasesProjectJob;
 use App\Models\Formalization;
@@ -18,10 +17,10 @@ use App\Models\Project;
 use App\Models\User;
 use App\Support\DocumentNumber;
 use App\Support\Import;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 class SpreadsheetImportService
 {
@@ -29,8 +28,9 @@ class SpreadsheetImportService
         private readonly ProfileSnapshotService $snapshotService,
         private readonly CategoryService $categoryService,
         private readonly AgentService $agentService,
-        private readonly UserService $userService,
+        private readonly SpreadsheetSupervisorResolver $supervisorResolver,
         private readonly BankResolver $bankResolver,
+        private readonly CollectiveService $collectiveService,
     ) {}
 
     /**
@@ -49,6 +49,10 @@ class SpreadsheetImportService
 
             if (! $registrationId) {
                 return null;
+            }
+
+            if (DocumentNumber::isCnpj($row['CPF / CNPJ DO PROPONENTE'] ?? null)) {
+                return $this->processCollectiveRow($row, $registrationId, $withFiles, $userId);
             }
 
             $agent = $this->agentService->updateOrCreatedByDocument(
@@ -102,31 +106,98 @@ class SpreadsheetImportService
                 ]
             );
 
-            $this->snapshotService->recordIfChanged(
-                $project,
-                $snapshotData,
-                ProfileSnapshotSource::PROJECT_REGISTRATION,
-            );
-
-            $supervisor = $this->resolveSupervisor($row);
-
-            $this->resolveOpening($row, $project->id, $userId, $supervisor);
-            $this->resolveFormalization($row, $project->id, $userId);
-
-            if ($withFiles) {
-                LoadSpreadsheetProjectFilesJob::dispatch(
-                    projectId: $project->id,
-                    registrationId: (int) $registrationId,
-                )
-                    ->afterCommit()
-                    ->onQueue('details');
-            }
-
-            // Sem isso o projeto importado só ganharia a ficha (fases) no disparo diário das 04:00.
-            SyncProjectPhasesProjectJob::dispatch($project->id)->afterCommit();
-
-            return $project;
+            return $this->finishRow($row, $project, $withFiles, $userId);
         }, 3);
+    }
+
+    /**
+     * Caminho de pessoa jurídica: o CNPJ resolve um Collective ligado ao agente individual
+     * do projeto (criado antes pelo sync do Mapas). Nunca cria Agent nem Project.
+     */
+    private function processCollectiveRow(array $row, string $registrationId, bool $withFiles, int $userId): ?Project
+    {
+        $project = Project::with(['agent', 'collective'])->where('registration_id', $registrationId)->first();
+
+        if (! $project) {
+            Log::warning('spreadsheet.import.collective_project_missing', [
+                'registration_id' => $registrationId,
+                'cnpj_column' => $row['CPF / CNPJ DO PROPONENTE'] ?? null,
+            ]);
+
+            return null;
+        }
+
+        $name = trim((string) ($row['NOME COMPLETO / RAZÃO SOCIAL DO PROPONENTE'] ?? ''));
+        $collective = $project->collective;
+
+        if ($collective) {
+            if ($name !== '') {
+                $collective->update(['name' => $name]);
+            }
+        } else {
+            $collective = $this->collectiveService->updateOrCreateByDocument(
+                $row['CPF / CNPJ DO PROPONENTE'] ?? null,
+                $name ?: null,
+            );
+        }
+
+        // Projeto ainda ligado a um agente-CNPJ (criado por importação antiga) não tem o individual
+        // conhecido: não vincular esse agente ao coletivo; o sync do Mapas corrige o agent_id.
+        if (! DocumentNumber::isCnpj($project->agent?->latestSnapshot?->cpf_cnpj)) {
+            $this->collectiveService->attachAgent($collective, $project->agent);
+        }
+        $project->update(['collective_id' => $collective->id]);
+
+        $snapshotData = $this->buildSnapshotData($row);
+        $collectiveData = Arr::only($snapshotData, ['cpf_cnpj', 'email', 'secondary_email', 'phone', 'street', 'city']);
+
+        // A identidade do coletivo vem do Mapas (external_id); a planilha só a complementa. Se o coletivo já
+        // tem CNPJ e a linha traz outro, mantém o conhecido (senão todos os projetos do coletivo mudariam de
+        // identidade) e registra a divergência para conferência.
+        $currentDocument = $this->collectiveService->currentDocument($collective);
+
+        if ($currentDocument !== null && $currentDocument !== ($collectiveData['cpf_cnpj'] ?? null)) {
+            Log::warning('spreadsheet.import.collective_cnpj_mismatch', [
+                'registration_id' => $registrationId,
+                'collective_id' => $collective->id,
+            ]);
+
+            $collectiveData['cpf_cnpj'] = $currentDocument;
+        }
+
+        $this->snapshotService->recordIfChanged($collective, $collectiveData, ProfileSnapshotSource::AGENT_UPDATE);
+
+        return $this->finishRow($row, $project, $withFiles, $userId, $snapshotData);
+    }
+
+    private function finishRow(array $row, Project $project, bool $withFiles, int $userId, ?array $snapshotData = null): Project
+    {
+        $snapshotData ??= $this->buildSnapshotData($row);
+
+        $this->snapshotService->recordIfChanged(
+            $project,
+            $snapshotData,
+            ProfileSnapshotSource::PROJECT_REGISTRATION,
+        );
+
+        $supervisor = $this->supervisorResolver->resolve($row, (string) $project->registration_id);
+
+        $this->resolveOpening($row, $project->id, $userId, $supervisor);
+        $this->resolveFormalization($row, $project->id, $userId);
+
+        if ($withFiles) {
+            LoadSpreadsheetProjectFilesJob::dispatch(
+                projectId: $project->id,
+                registrationId: (int) $project->registration_id,
+            )
+                ->afterCommit()
+                ->onQueue('details');
+        }
+
+        // Sem isso o projeto importado só ganharia a ficha (fases) no disparo diário das 04:00.
+        SyncProjectPhasesProjectJob::dispatch($project->id)->afterCommit();
+
+        return $project;
     }
 
     private function buildSnapshotData(array $row): array
@@ -146,7 +217,7 @@ class SpreadsheetImportService
         ];
     }
 
-    private function resolveOpening(array $row, int $projectId, int $userId, ?User $supervisor): Opening
+    private function resolveOpening(array $row, int $projectId, int $userId, User|false|null $supervisor): Opening
     {
         $opening = Opening::firstOrNew(['project_id' => $projectId]);
 
@@ -161,8 +232,11 @@ class SpreadsheetImportService
             'certificate_date' => $this->parseDate(trim((string) ($row['DATA DE CERTIDÃO GERADA'] ?? ''))),
             'started_at' => $this->parseDate(trim((string) ($row['DATA ABERTURA DE PROCESSO'] ?? ''))),
             'user_id' => $userId,
-            'supervisor_id' => $supervisor?->id,
         ];
+
+        if ($supervisor !== false) {
+            $attributes['supervisor_id'] = $supervisor?->id;
+        }
 
         if (array_key_exists('N° DO PROCESSO (NUP)', $row)) {
             $attributes['opening_nup'] = trim((string) (Import::normalizeNup($row['N° DO PROCESSO (NUP)']) ?? ''));
@@ -182,49 +256,6 @@ class SpreadsheetImportService
         }
 
         return $opening;
-    }
-
-    /**
-     * Resolve o usuário Fiscal pela coluna "FISCAL". Prioriza identificadores
-     * estáveis (CPF, depois matrícula) para evitar que dois fiscais com o
-     * mesmo nome sejam confundidos; "name" é só o último fallback.
-     * Cria o usuário (sem acesso ativo além da role monitoring) se não existir,
-     * com um e-mail sintético sob domínio reservado/não roteável, já que a
-     * planilha não traz e-mail do fiscal.
-     */
-    private function resolveSupervisor(array $row): ?User
-    {
-        $name = trim((string) ($row['FISCAL'] ?? ''));
-
-        if ($name === '') {
-            return null;
-        }
-
-        $cpf = DocumentNumber::normalize($row['CPF FISCAL'] ?? null);
-        $registrationNumber = trim((string) ($row['MATRICULA DO FISCAL'] ?? '')) ?: null;
-
-        // Quando a planilha traz um identificador estável, ele é a única fonte de
-        // verdade (não cai para "name" mesmo sem achar match) — dois fiscais
-        // podem ter o mesmo nome, e reaproveitar por coincidência de nome
-        // atribuiria o processo ao fiscal errado.
-        $user = match (true) {
-            $cpf !== null => User::where('cpf', $cpf)->first(),
-            $registrationNumber !== null => User::where('registration_number', $registrationNumber)->first(),
-            default => User::where('name', $name)->first(),
-        };
-
-        if ($user) {
-            return $user;
-        }
-
-        return $this->userService->create([
-            'name' => $name,
-            'email' => Str::slug($name, '.').'.'.Str::random(6).'@fiscal.invalid',
-            'password' => Str::password(32),
-            'cpf' => $cpf,
-            'registration_number' => $registrationNumber,
-            'role' => Role::MONITORING->value,
-        ]);
     }
 
     private function resolveFormalization(array $row, int $projectId, int $userId): Formalization

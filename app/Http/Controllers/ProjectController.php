@@ -159,6 +159,8 @@ class ProjectController extends Controller
             'formalizations',
             'formalizations.files',
             'agent.latestSnapshot',
+            'collective',
+            'collective.latestSnapshot',
             'monitoringSnapshot',
             'stages',
             'registrationPhases' => fn ($q) => $q->orderBy('phase_order'),

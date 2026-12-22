@@ -28,7 +28,8 @@ diretamente para os models Eloquent, via comando Artisan ou endpoint HTTP.
 ```
 Planilha → fetchSheet() → rows[] por label
         → SpreadsheetImportService::processRow()
-        → cria/atualiza Agent (CPF ou CNPJ), Category, Project
+        → CPF: cria/atualiza Agent, Category, Project
+        → CNPJ: resolve Collective (ver abaixo); não cria Agent nem Project
         → resolveSupervisor(): User::where('name', row['FISCAL'])->first() ou cria via UserService
         → resolveOpening(): Opening::updateOrCreate(['project_id' => $id], $record)
                              + assignSupervisors() → OpeningSupervisor (fiscal titular)
@@ -62,6 +63,7 @@ Planilha → fetchSheet() → rows[] por label
 - Formalização: todas as linhas são sincronizadas, inclusive as de agentes desclassificados ou desistentes
 - Abertura: o `STATUS` é comparado sem diferenciar maiúsculas, acentos e espaços; qualquer valor que contenha "suplente" (ex.: `Ativo (suplente)`) é importado como suplente
 - Abertura: aceita CPF (11 dígitos) e CNPJ (14 dígitos) no campo `CPF / CNPJ DO PROPONENTE`
+- Abertura com CNPJ (pessoa jurídica): **não cria `Agent`**. O `Project` precisa já existir (localizado por `registration_id`), ou seja, o sync do Mapas deve rodar antes; sem projeto a linha é ignorada com o log `spreadsheet.import.collective_project_missing`. Usa o `Collective` já ligado ao projeto (atualizando o nome com a razão social da planilha, se preenchida) ou cria/localiza um via `CollectiveService::updateOrCreateByDocument()`; vincula o agente individual do projeto ao coletivo (pivô `agent_collective`, idempotente), preenche `projects.collective_id` e grava snapshot do coletivo (`cpf_cnpj`, e-mails, telefone, endereço e cidade — sem gênero, nascimento ou deficiência). Snapshot de projeto, Opening, Formalização e jobs seguem iguais ao caminho CPF
 
 ### Campos cross-tab (não vêm da aba Abertura)
 Alguns campos de `Opening` vêm de outras abas — a planilha viva reorganizou colunas que originalmente pareciam pertencer à Abertura:

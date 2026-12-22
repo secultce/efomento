@@ -6,6 +6,7 @@ use App\Models\Notice;
 use App\Models\Opening;
 use App\Services\AgentService;
 use App\Services\CategoryService;
+use App\Services\CollectiveService;
 use App\Services\MapasClient;
 use App\Services\ProfileSnapshotService;
 use App\Services\ProjectService;
@@ -62,7 +63,8 @@ class SyncRegistrationDetailsJob implements ShouldQueue
         ProfileSnapshotService $snapshotService,
         ProjectService $projectService,
         CategoryService $categoryService,
-        AgentService $agentService
+        AgentService $agentService,
+        CollectiveService $collectiveService
     ): void {
         if ($this->batch()?->cancelled()) {
             return;
@@ -90,7 +92,8 @@ class SyncRegistrationDetailsJob implements ShouldQueue
             data_get($agentData, 'cpf')
         );
 
-        if (! $agentDocument) {
+        // O dono da inscrição é sempre o agente individual (CPF); CNPJ é tratado pelo coletivo.
+        if (! $agentDocument || DocumentNumber::isCnpj($agentDocument)) {
             Log::warning('sync.registration.agent_cpf_missing', [
                 'registration_id' => $this->registrationId,
                 'owner_id' => $ownerId,
@@ -109,25 +112,42 @@ class SyncRegistrationDetailsJob implements ShouldQueue
             return;
         }
 
+        $notice = Notice::firstWhere('external_id', $noticeExternalId);
+
+        if (! $notice) {
+            throw new RuntimeException("Edital local não encontrado para external_id {$noticeExternalId} na inscrição {$this->registrationId}.");
+        }
+
+        // Chamada ao Mapas fica fora da transação para não segurar a conexão com o banco.
+        $institutionData = $notice->is_cnpj ? $this->resolveInstitution($mapasClient, $details) : null;
+
         DB::transaction(function () use (
             $details,
             $agentData,
             $agentDocument,
-            $noticeExternalId,
+            $notice,
+            $institutionData,
             $snapshotService,
             $projectService,
             $categoryService,
-            $agentService
+            $agentService,
+            $collectiveService
         ) {
             $agent = $agentService->updateOrCreatedByDocument(
                 document: $agentDocument,
                 name: data_get($agentData, 'name'),
             );
 
-            $notice = Notice::firstWhere('external_id', $noticeExternalId);
+            $collective = $institutionData
+                ? $collectiveService->updateOrCreateByExternalId(
+                    (int) data_get($institutionData, 'id'),
+                    data_get($institutionData, 'cnpj'),
+                    data_get($institutionData, 'name') ?: data_get($institutionData, 'nomeCompleto'),
+                )
+                : null;
 
-            if (! $notice) {
-                throw new RuntimeException("Edital local não encontrado para external_id {$noticeExternalId} na inscrição {$this->registrationId}.");
+            if ($collective) {
+                $collectiveService->attachAgent($collective, $agent);
             }
 
             $category = $categoryService->findOrCreateProject(
@@ -142,7 +162,8 @@ class SyncRegistrationDetailsJob implements ShouldQueue
                 details: $details,
                 agentId: $agent->id,
                 noticeId: $notice->id,
-                categoryId: $categoryId
+                categoryId: $categoryId,
+                collectiveId: $collective?->id
             );
 
             Opening::firstOrCreate(
@@ -153,7 +174,10 @@ class SyncRegistrationDetailsJob implements ShouldQueue
             DB::afterCommit(function () use (
                 $agent,
                 $agentData,
+                $collective,
+                $institutionData,
                 $snapshotService,
+                $collectiveService,
                 $project,
                 $details
             ) {
@@ -161,6 +185,15 @@ class SyncRegistrationDetailsJob implements ShouldQueue
                     $agent,
                     $agentData
                 );
+
+                if ($collective) {
+                    // No coletivo o documento é o CNPJ; o mapa de campos do snapshot lê `cpf`. Sem CNPJ no Mapas,
+                    // mantém o último conhecido (ex.: vindo da planilha) para o snapshot mais recente não perdê-lo.
+                    $snapshotService->recordMapasAgentIfChanged(
+                        $collective,
+                        [...$institutionData, 'cpf' => data_get($institutionData, 'cnpj') ?? $collectiveService->currentDocument($collective)]
+                    );
+                }
 
                 SyncProjectFilesJob::dispatch(
                     projectId: $project->id,
@@ -174,6 +207,48 @@ class SyncRegistrationDetailsJob implements ShouldQueue
         Log::info('sync.registration.details.done', [
             'registration_id' => $this->registrationId,
         ]);
+    }
+
+    /**
+     * Dados do agente coletivo da relação "Instituição responsável", ou null quando o Mapas não
+     * traz a instituição ou o agente não é do tipo coletivo (a inscrição segue sem coletivo).
+     * O CNPJ vem de `cnpj` ou, na falta dele, de `documento`; alguns coletivos não têm nenhum
+     * dos dois no Mapas e o CNPJ chega depois pela planilha, então ele é opcional aqui.
+     */
+    private function resolveInstitution(MapasClient $mapasClient, array $details): ?array
+    {
+        $institution = $mapasClient->institutionAgent($details);
+
+        if ($institution === null) {
+            Log::warning('sync.registration.institution_missing', [
+                'registration_id' => $this->registrationId,
+            ]);
+
+            return null;
+        }
+
+        if ((int) data_get($institution, 'type.id') !== MapasClient::AGENT_TYPE_COLLECTIVE) {
+            Log::warning('sync.registration.institution_invalid', [
+                'registration_id' => $this->registrationId,
+                'agent_id' => data_get($institution, 'id'),
+                'type_id' => data_get($institution, 'type.id'),
+            ]);
+
+            return null;
+        }
+
+        $institution['cnpj'] = collect([data_get($institution, 'cnpj'), data_get($institution, 'documento')])
+            ->first(fn ($document) => DocumentNumber::isCnpj($document));
+        $institution['cnpj'] = $institution['cnpj'] ? DocumentNumber::normalize($institution['cnpj']) : null;
+
+        if ($institution['cnpj'] === null) {
+            Log::warning('sync.registration.institution_without_cnpj', [
+                'registration_id' => $this->registrationId,
+                'agent_id' => data_get($institution, 'id'),
+            ]);
+        }
+
+        return $institution;
     }
 
     public function backoff(): array

@@ -23,7 +23,7 @@ import { useAlert } from '@/Composables/useAlert';
 import { useSaveShortcut } from '@/Composables/useSaveShortcut';
 import { useStageAdvance } from '@/Composables/useStageAdvance';
 
-const viewSections = getViewSections('opening');
+const catalogViewSections = getViewSections('opening');
 
 const { showSnackbar } = useSnackbar();
 const { normalizeDate } = useDate();
@@ -347,6 +347,18 @@ const activeEditIndex = ref('all');
 
 // Edital CNPJ (Mapas exige vínculo com instituição): avisa que o projeto é de pessoa jurídica.
 const isCnpjNotice = computed(() => Boolean(props.project.notice?.is_cnpj));
+const hasCollective = computed(() => Boolean(props.project.collective));
+
+// Seção do coletivo só aparece em edital CNPJ com coletivo sincronizado; nesse caso o agente individual é o responsável.
+const viewSections = computed(() =>
+    catalogViewSections
+        .filter((section) => section.key !== 'collectiveProject' || (isCnpjNotice.value && hasCollective.value))
+        .map((section) =>
+            section.key === 'agentProject' && isCnpjNotice.value && hasCollective.value
+                ? { ...section, title: 'Dados do agente responsável' }
+                : section
+        )
+);
 const registrationPhases = computed(() => props.project.registration_phases ?? []);
 const registrationPhasesOpen = ref(false);
 </script>
@@ -380,12 +392,20 @@ const registrationPhasesOpen = ref(false);
                         :total-phases="project.total_phases"
                     />
                 </div>
+                <div
+                    v-if="isCnpjNotice && !hasCollective"
+                    class="rounded-[10px] bg-[#F4F5F7] px-4 py-2 text-sm text-gray-600"
+                    data-cy="opening-collective-missing"
+                >
+                    Os dados do coletivo ainda não foram sincronizados do Mapas.
+                </div>
                 <div class="mt-4 space-y-8">
                     <template v-for="(section, index) in viewSections" :key="'view-' + section.title">
                         <section-content
                             v-if="activeViewIndex === 'all' || activeViewIndex === index"
                             :section="section"
                             :project="project"
+                            :data-cy="section.key === 'collectiveProject' ? 'opening-collective-section' : undefined"
                         />
                     </template>
                 </div>

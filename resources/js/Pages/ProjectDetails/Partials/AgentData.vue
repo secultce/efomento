@@ -18,7 +18,12 @@ const props = defineProps({
         <div class="grid grid-cols-5 p-[0.5em] pl-4 gap-1">
             <div>
                 <p>Nome do agente cultural</p>
-                <p class="font-bold">{{ props.project?.agent?.name.toUpperCase() }}</p>
+                <p class="font-bold" data-cy="agent-data-name">
+                    {{ (props.project?.collective?.name ?? props.project?.agent?.name)?.toUpperCase() }}
+                </p>
+                <p v-if="props.project?.collective" class="text-sm" data-cy="agent-data-responsible">
+                    Responsável: <span class="font-bold">{{ props.project?.agent?.name?.toUpperCase() }}</span>
+                </p>
                 <Link
                     v-if="props.project?.agent?.id"
                     :href="
