@@ -1,0 +1,68 @@
+import Login from '../../../pages/auth/Login.js';
+import Register from '../../../pages/groups/Register.js';
+import RegisterWorkflow from '../../../support/workflows/RegisterWorkflow.js';
+
+describe('User registration', () => {
+    beforeEach(() => {
+        // Arrange
+        cy.resetCypressData();
+    });
+
+    describe('Access control', () => {
+        it('should deny registration access to unauthorized users', () => {
+            // Arrange
+            cy.loginByRole('fomentation');
+
+            // Act
+            Register.visit({ failOnStatusCode: false });
+
+            // Assert
+            Register.verifyAccessDenied();
+        });
+
+        it('should redirect unauthenticated users to login', () => {
+            // Act
+            Register.visit();
+
+            // Assert
+            Login.validateUnloggedUserRedirectsToLogin();
+        });
+    });
+
+    describe('Registration form', () => {
+        beforeEach(() => {
+            cy.loginByRole('administrator');
+            cy.fixture('users')
+                .its('fomentation')
+                .as('user')
+                .then((user) => RegisterWorkflow.newUser(user))
+                .as('newUser');
+            RegisterWorkflow.openRegistration();
+        });
+
+        describe('Field validation', () => {
+            it('should reject a password shorter than the minimum length', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired({ ...this.newUser, password: this.user.invalidPassword });
+
+                // Act
+                Register.submit();
+
+                // Assert
+                Register.verifyShortPassword();
+            });
+
+            it('should prevent registration when passwords do not match', function () {
+                // Arrange
+                Register.watchSubmissions();
+                RegisterWorkflow.fillRequired(this.newUser, this.user.invalidPassword);
+
+                // Act
+                Register.submit();
+
+                // Assert
+                Register.verifyBlockedSubmission();
+            });
+        });
+    });
+});
