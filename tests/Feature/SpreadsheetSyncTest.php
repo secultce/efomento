@@ -9,15 +9,19 @@ use App\Imports\ProjectImport;
 use App\Jobs\ImportGoogleSheetsJob;
 use App\Jobs\LoadSpreadsheetProjectFilesJob;
 use App\Jobs\SyncProjectPhasesProjectJob;
+use App\Models\Agent;
+use App\Models\Collective;
 use App\Models\Notice;
 use App\Models\Opening;
 use App\Models\Project;
 use App\Models\User;
 use App\Notifications\AppNotification;
 use App\Services\GoogleSheetsService;
+use App\Services\ProfileSnapshotService;
 use App\Services\SpreadsheetImportService;
 use App\Support\Notify;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -838,5 +842,143 @@ class SpreadsheetSyncTest extends TestCase
 
         $project = Project::where('registration_id', '123456')->firstOrFail();
         $this->assertSame(AgentStatus::SUPLENTE, Opening::where('project_id', $project->id)->first()->agent_status);
+    }
+
+    private function cnpjRow(string $registrationId, array $overrides = []): array
+    {
+        return [
+            'LINK FICHA DE INSCRIÇÃO' => 'https://mapacultural.secult.ce.gov.br/inscricao/'.$registrationId,
+            'CPF / CNPJ DO PROPONENTE' => '11.222.333/0001-81',
+            'NOME COMPLETO / RAZÃO SOCIAL DO PROPONENTE' => 'Instituto Exemplo Ltda',
+            'E-MAIL PRINCIPAL DO PROPONENTE' => 'contato@instituto.test',
+            'GÊNERO DA PESSOA FÍSICA' => 'Feminino',
+            ...$overrides,
+        ];
+    }
+
+    public function test_cnpj_row_creates_collective_linked_to_project_agent(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $project = Project::factory()->create(['registration_id' => '555001']);
+        $agentsBefore = Agent::count();
+
+        $result = app(SpreadsheetImportService::class)->processRow($this->cnpjRow('555001'), false, $user->id);
+
+        $this->assertNotNull($result);
+        $this->assertTrue($result->is($project));
+        $this->assertSame(1, Collective::count());
+        $collective = Collective::first();
+        $this->assertSame('Instituto Exemplo Ltda', $collective->name);
+        $this->assertSame($collective->id, $project->fresh()->collective_id);
+        $this->assertSame([$project->agent_id], $collective->agents()->pluck('agents.id')->all());
+        $this->assertSame($agentsBefore, Agent::count());
+        $this->assertDatabaseMissing('profile_snapshots', ['object_type' => 'agent', 'cpf_cnpj' => '11222333000181']);
+
+        $snapshot = $collective->profileSnapshots()->where('source', ProfileSnapshotSource::AGENT_UPDATE->value)->latest('id')->first();
+        $this->assertSame('11222333000181', $snapshot->cpf_cnpj);
+        $this->assertSame('contato@instituto.test', $snapshot->email);
+        $this->assertNull($snapshot->gender);
+        Queue::assertPushed(SyncProjectPhasesProjectJob::class, 1);
+    }
+
+    public function test_cnpj_row_is_idempotent(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        Project::factory()->create(['registration_id' => '555002']);
+        $service = app(SpreadsheetImportService::class);
+
+        $service->processRow($this->cnpjRow('555002'), false, $user->id);
+        $service->processRow($this->cnpjRow('555002'), false, $user->id);
+
+        $this->assertSame(1, Collective::count());
+        $this->assertSame(1, DB::table('agent_collective')->count());
+    }
+
+    public function test_cnpj_row_without_existing_project_is_skipped(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        Notice::factory()->create();
+        $agentsBefore = Agent::count();
+
+        $result = app(SpreadsheetImportService::class)->processRow($this->cnpjRow('555003'), false, $user->id);
+
+        $this->assertNull($result);
+        $this->assertSame(0, Collective::count());
+        $this->assertSame($agentsBefore, Agent::count());
+        $this->assertSame(0, Project::count());
+        Queue::assertNothingPushed();
+    }
+
+    public function test_cnpj_row_reuses_collective_already_linked_to_project_and_updates_name(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $collective = Collective::factory()->create(['name' => 'Nome do Mapas']);
+        $project = Project::factory()->create(['registration_id' => '555004', 'collective_id' => $collective->id]);
+
+        app(SpreadsheetImportService::class)->processRow($this->cnpjRow('555004'), false, $user->id);
+
+        $this->assertSame(1, Collective::count());
+        $this->assertSame('Instituto Exemplo Ltda', $collective->fresh()->name);
+        $this->assertSame($collective->id, $project->fresh()->collective_id);
+        $this->assertTrue($collective->agents()->whereKey($project->agent_id)->exists());
+        $this->assertSame('11222333000181', $collective->profileSnapshots()->latest('id')->first()->cpf_cnpj);
+    }
+
+    public function test_cnpj_row_does_not_attach_cnpj_agent_to_collective(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $cnpjAgent = Agent::factory()->create();
+        app(ProfileSnapshotService::class)->record(
+            $cnpjAgent,
+            ['cpf_cnpj' => '11222333000181'],
+            ProfileSnapshotSource::AGENT_UPDATE,
+        );
+        $project = Project::factory()->create(['registration_id' => '555005', 'agent_id' => $cnpjAgent->id]);
+
+        app(SpreadsheetImportService::class)->processRow($this->cnpjRow('555005'), false, $user->id);
+
+        $this->assertSame(1, Collective::count());
+        $this->assertSame(0, DB::table('agent_collective')->count());
+        $this->assertSame(Collective::first()->id, $project->fresh()->collective_id);
+        $this->assertSame($cnpjAgent->id, $project->fresh()->agent_id);
+    }
+
+    public function test_cpf_row_still_creates_agent_and_project_without_collective(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $notice = Notice::factory()->create();
+
+        $project = app(SpreadsheetImportService::class)->processRow([
+            'LINK FICHA DE INSCRIÇÃO' => 'https://mapacultural.secult.ce.gov.br/inscricao/555005',
+            'CPF / CNPJ DO PROPONENTE' => '52998224725',
+            'NOME COMPLETO / RAZÃO SOCIAL DO PROPONENTE' => 'Pessoa Física',
+        ], false, $user->id, $notice->id);
+
+        $this->assertNotNull($project);
+        $this->assertNull($project->collective_id);
+        $this->assertSame(0, Collective::count());
+    }
+
+    public function test_cnpj_row_with_different_cnpj_keeps_the_known_collective_cnpj(): void
+    {
+        Queue::fake();
+        Log::spy();
+        $user = User::factory()->create();
+        $collective = Collective::factory()->create();
+        app(ProfileSnapshotService::class)->record($collective, ['cpf_cnpj' => '99888777000166'], ProfileSnapshotSource::AGENT_UPDATE);
+        $project = Project::factory()->create(['registration_id' => '555006', 'collective_id' => $collective->id]);
+
+        app(SpreadsheetImportService::class)->processRow($this->cnpjRow('555006'), false, $user->id);
+
+        $this->assertSame($collective->id, $project->fresh()->collective_id);
+        $this->assertSame('99888777000166', $collective->fresh()->latestSnapshot->cpf_cnpj);
+        $this->assertSame('contato@instituto.test', $collective->fresh()->latestSnapshot->email);
+        Log::shouldHaveReceived('warning')->with('spreadsheet.import.collective_cnpj_mismatch', \Mockery::any())->once();
     }
 }

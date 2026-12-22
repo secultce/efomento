@@ -1,0 +1,28 @@
+{
+    "id": 500100,
+    "name": "Maria Exemplo da Silva",
+    "type": {
+        "id": 1,
+        "name": "Individual"
+    },
+    "nomeCompleto": "Maria Exemplo da Silva",
+    "cpf": "529.982.247-25",
+    "cnpj": null,
+    "genero": "Mulher Cis",
+    "orientacaoSexual": "Heterossexual",
+    "raca": "Parda",
+    "escolaridade": "Ensino Superior",
+    "pessoaDeficiente": "Nenhuma",
+    "dataDeNascimento": "1990-05-10",
+    "emailPrivado": "maria@exemplo.example",
+    "En_CEP": "60000-000",
+    "En_Nome_Logradouro": "Rua Fictícia",
+    "En_Num": "100",
+    "En_Complemento": "Sala 1",
+    "En_Bairro": "Centro",
+    "En_Municipio": "Fortaleza",
+    "En_Estado": "CE",
+    "telefone1": "(85) 90000-0000",
+    "telefone2": null,
+    "emailPublico": null
+}

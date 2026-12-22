@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Contracts\InstallmentCycleStrategy;
 use App\Enums\ProjectStageSlug;
 use App\Models\Agent;
+use App\Models\Collective;
 use App\Models\DiligenceMessage;
 use App\Models\Monitoring;
 use App\Models\Notice;
@@ -48,6 +49,7 @@ class AppServiceProvider extends ServiceProvider
 
         Relation::morphMap([
             'agent' => Agent::class,
+            'collective' => Collective::class,
             'notice' => Notice::class,
             'project' => Project::class,
             'opening' => Opening::class,

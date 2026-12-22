@@ -17,6 +17,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Support\DocumentNumber;
 use App\Support\Import;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -29,6 +30,7 @@ class SpreadsheetImportService
         private readonly AgentService $agentService,
         private readonly SpreadsheetSupervisorResolver $supervisorResolver,
         private readonly BankResolver $bankResolver,
+        private readonly CollectiveService $collectiveService,
     ) {}
 
     /**
@@ -47,6 +49,10 @@ class SpreadsheetImportService
 
             if (! $registrationId) {
                 return null;
+            }
+
+            if (DocumentNumber::isCnpj($row['CPF / CNPJ DO PROPONENTE'] ?? null)) {
+                return $this->processCollectiveRow($row, $registrationId, $withFiles, $userId);
             }
 
             $agent = $this->agentService->updateOrCreatedByDocument(
@@ -100,31 +106,98 @@ class SpreadsheetImportService
                 ]
             );
 
-            $this->snapshotService->recordIfChanged(
-                $project,
-                $snapshotData,
-                ProfileSnapshotSource::PROJECT_REGISTRATION,
-            );
-
-            $supervisor = $this->supervisorResolver->resolve($row, $registrationId);
-
-            $this->resolveOpening($row, $project->id, $userId, $supervisor);
-            $this->resolveFormalization($row, $project->id, $userId);
-
-            if ($withFiles) {
-                LoadSpreadsheetProjectFilesJob::dispatch(
-                    projectId: $project->id,
-                    registrationId: (int) $registrationId,
-                )
-                    ->afterCommit()
-                    ->onQueue('details');
-            }
-
-            // Sem isso o projeto importado só ganharia a ficha (fases) no disparo diário das 04:00.
-            SyncProjectPhasesProjectJob::dispatch($project->id)->afterCommit();
-
-            return $project;
+            return $this->finishRow($row, $project, $withFiles, $userId);
         }, 3);
+    }
+
+    /**
+     * Caminho de pessoa jurídica: o CNPJ resolve um Collective ligado ao agente individual
+     * do projeto (criado antes pelo sync do Mapas). Nunca cria Agent nem Project.
+     */
+    private function processCollectiveRow(array $row, string $registrationId, bool $withFiles, int $userId): ?Project
+    {
+        $project = Project::with(['agent', 'collective'])->where('registration_id', $registrationId)->first();
+
+        if (! $project) {
+            Log::warning('spreadsheet.import.collective_project_missing', [
+                'registration_id' => $registrationId,
+                'cnpj_column' => $row['CPF / CNPJ DO PROPONENTE'] ?? null,
+            ]);
+
+            return null;
+        }
+
+        $name = trim((string) ($row['NOME COMPLETO / RAZÃO SOCIAL DO PROPONENTE'] ?? ''));
+        $collective = $project->collective;
+
+        if ($collective) {
+            if ($name !== '') {
+                $collective->update(['name' => $name]);
+            }
+        } else {
+            $collective = $this->collectiveService->updateOrCreateByDocument(
+                $row['CPF / CNPJ DO PROPONENTE'] ?? null,
+                $name ?: null,
+            );
+        }
+
+        // Projeto ainda ligado a um agente-CNPJ (criado por importação antiga) não tem o individual
+        // conhecido: não vincular esse agente ao coletivo; o sync do Mapas corrige o agent_id.
+        if (! DocumentNumber::isCnpj($project->agent?->latestSnapshot?->cpf_cnpj)) {
+            $this->collectiveService->attachAgent($collective, $project->agent);
+        }
+        $project->update(['collective_id' => $collective->id]);
+
+        $snapshotData = $this->buildSnapshotData($row);
+        $collectiveData = Arr::only($snapshotData, ['cpf_cnpj', 'email', 'secondary_email', 'phone', 'street', 'city']);
+
+        // A identidade do coletivo vem do Mapas (external_id); a planilha só a complementa. Se o coletivo já
+        // tem CNPJ e a linha traz outro, mantém o conhecido (senão todos os projetos do coletivo mudariam de
+        // identidade) e registra a divergência para conferência.
+        $currentDocument = $this->collectiveService->currentDocument($collective);
+
+        if ($currentDocument !== null && $currentDocument !== ($collectiveData['cpf_cnpj'] ?? null)) {
+            Log::warning('spreadsheet.import.collective_cnpj_mismatch', [
+                'registration_id' => $registrationId,
+                'collective_id' => $collective->id,
+            ]);
+
+            $collectiveData['cpf_cnpj'] = $currentDocument;
+        }
+
+        $this->snapshotService->recordIfChanged($collective, $collectiveData, ProfileSnapshotSource::AGENT_UPDATE);
+
+        return $this->finishRow($row, $project, $withFiles, $userId, $snapshotData);
+    }
+
+    private function finishRow(array $row, Project $project, bool $withFiles, int $userId, ?array $snapshotData = null): Project
+    {
+        $snapshotData ??= $this->buildSnapshotData($row);
+
+        $this->snapshotService->recordIfChanged(
+            $project,
+            $snapshotData,
+            ProfileSnapshotSource::PROJECT_REGISTRATION,
+        );
+
+        $supervisor = $this->supervisorResolver->resolve($row, (string) $project->registration_id);
+
+        $this->resolveOpening($row, $project->id, $userId, $supervisor);
+        $this->resolveFormalization($row, $project->id, $userId);
+
+        if ($withFiles) {
+            LoadSpreadsheetProjectFilesJob::dispatch(
+                projectId: $project->id,
+                registrationId: (int) $project->registration_id,
+            )
+                ->afterCommit()
+                ->onQueue('details');
+        }
+
+        // Sem isso o projeto importado só ganharia a ficha (fases) no disparo diário das 04:00.
+        SyncProjectPhasesProjectJob::dispatch($project->id)->afterCommit();
+
+        return $project;
     }
 
     private function buildSnapshotData(array $row): array

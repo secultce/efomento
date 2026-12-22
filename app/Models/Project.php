@@ -29,6 +29,7 @@ class Project extends Model implements Auditable
         'number',
         'category_id',
         'agent_id',
+        'collective_id',
         'notice_id',
         'current_installment_cycle',
         'create_timestamp',
@@ -58,6 +59,11 @@ class Project extends Model implements Auditable
     public function agent(): BelongsTo
     {
         return $this->belongsTo(Agent::class);
+    }
+
+    public function collective(): BelongsTo
+    {
+        return $this->belongsTo(Collective::class);
     }
 
     public function category(): BelongsTo
