@@ -118,6 +118,25 @@ describe('Notice Page - E2E Tests', () => {
     });
 
     describe('Filtering', () => {
+        [
+            { label: 'legal entity', fixtureKey: 'notice' },
+            { label: 'individual', fixtureKey: 'noticeIdentificationForm' },
+        ].forEach(({ label, fixtureKey }) => {
+            it(`should filter notices by ${label}`, function () {
+                // Arrange
+                const notice = this[fixtureKey];
+                cy.loginByRole('fomentation');
+                NoticeWorkflow.gotToNoticePage();
+
+                // Act
+                Notice.filterByPersonType(notice.personType);
+
+                // Assert
+                Notice.verifyNoticeWithTitleIsDisplayed(notice.title);
+                Notice.validateNoticesByPersonType(notice.personType);
+            });
+        });
+
         it('should filter notices by process status', function () {
             // Arrange
             const notice = this.notice;
