@@ -77,7 +77,7 @@ class CypressNoticeSeeder extends Seeder
             $notice->update([
                 'nup' => null,
                 'name' => 'EDITAL CYPRESS - PREENCHIMENTO',
-                'use_agent_relation_institution' => 'dontUse',
+                'use_agent_relation_institution' => Notice::AGENT_RELATION_DONT_USE,
                 'instrument_type' => null,
                 'total_notice_amount' => null,
                 'process_manager' => null,
@@ -91,7 +91,7 @@ class CypressNoticeSeeder extends Seeder
                 'external_id' => 'cypress-notice-identification-form',
                 'nup' => null,
                 'name' => 'EDITAL CYPRESS - PREENCHIMENTO',
-                'use_agent_relation_institution' => 'dontUse',
+                'use_agent_relation_institution' => Notice::AGENT_RELATION_DONT_USE,
                 'instrument_type' => null,
                 'total_notice_amount' => null,
                 'process_manager' => null,
