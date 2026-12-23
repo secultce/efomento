@@ -149,3 +149,8 @@ As skills mandam ler arquivos exemplares reais do repo antes de gerar código �
 - Testes de feature: `tests/Feature/`
 - Testes unitários: `tests/Unit/`
 - E2E: Cypress (roda no navegador do host contra `http://localhost:8080`). O binário do Cypress requer instalação separada: `npx cypress install` no host (não no Docker).
+
+## Git
+
+- **Nunca fazer commit na `develop`** (nem na `main`). Antes de commitar, criar ou trocar para uma branch de trabalho (ex.: `feature/<assunto>`, `docs/<assunto>`).
+- Não fazer push nem abrir PR sem pedido explícito.
