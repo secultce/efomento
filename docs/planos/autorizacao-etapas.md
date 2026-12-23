@@ -60,6 +60,14 @@ abstract class StageFormRequest extends FormRequest
 }
 ```
 
+> **Projeto sem a linha da etapa:** o acesso é negado de propósito (falha fechada), como já acontece em `ProjectController::userCanActOnStage()`. O repositório não tem migração de dados que crie as etapas de projetos antigos, e o `ProjectObserver` só cria as 7 etapas em projetos novos. Antes do deploy, conferir em homologação e produção:
+> ```sql
+> SELECT p.id FROM projects p LEFT JOIN project_stages s ON s.project_id = p.id
+>   AND s.slug IN ('abertura','analise_juridica','formalizacao','orcamento','pagamento','monitoramento')
+> GROUP BY p.id HAVING COUNT(s.id) < 6;
+> ```
+> Se retornar linhas, criar uma nova migration de dados (nunca editar a migration original).
+
 Cada Form Request de escrita passa a estender `StageFormRequest` e só declara o slug:
 
 ```php
@@ -105,13 +113,13 @@ trait AuthorizesStage
 Uso no controller:
 
 ```php
-class LegalAnalysisController extends Controller
+class BudgetController extends Controller
 {
     use AuthorizesStage;
 
     public function index(Project $project): Response
     {
-        $this->authorizeStage($project, ProjectStageSlug::ANALISE_JURIDICA);
+        $this->authorizeStage($project, ProjectStageSlug::ORCAMENTO);
         // ...
     }
 }
@@ -149,12 +157,14 @@ auth middleware → controller → authorizeStage() → lógica do controller
 ### Passo 2 — Aplicar nos Form Requests de escrita
 - [ ] `app/Http/Requests/Budget/BudgetStoreRequest.php` → estender `StageFormRequest`, slug `ORCAMENTO`
 - [ ] `app/Http/Requests/Budget/BudgetUpdateRequest.php` → estender `StageFormRequest`, slug `ORCAMENTO`
-- [ ] `app/Http/Requests/Opening/OpeningUpdateRequest.php` → estender `StageFormRequest`, slug `ABERTURA`
+- [ ] `app/Http/Requests/Opening/OpeningUpdateRequest.php` → estender `StageFormRequest`, slug `ABERTURA`, combinando `parent::authorize()` com a restrição atual de natureza da despesa (só Fomento). Hoje o `OpeningUpdateRequest` já restringe a natureza da despesa; sem essa combinação, a herança pode liberar a alteração dessa restrição. Testar as duas, e atualizar `test_opening_tab_requires_a_fomentation_role_only_to_change_the_nature`: hoje ele permite que usuário sem papel altere outros campos da etapa, e passaria a falhar com a mudança.
 - [ ] `app/Http/Requests/Monitoring/MonitoringStoreRequest.php` → estender `StageFormRequest`, slug `MONITORAMENTO`
 - [ ] Form Requests de Payment, Formalization e LegalAnalysis — verificar existência e aplicar
+- [ ] `app/Http/Requests/Diligence/StoreDiligenceMessageRequest.php` → estender `StageFormRequest`; o slug vem do parâmetro `{stage}` (`ProjectStageSlug::tryFrom($this->route('stage'))`, 404 se inválido). Hoje só `monitoramento` tem resolver de etapa (`AppServiceProvider.php:39`); as demais etapas retornam 404. Confirmar com o usuário se algum fiscal sem papel de monitoramento envia diligência.
 
 ### Passo 3 — Aplicar o trait nos controllers com ações de leitura
-- [ ] `LegalAnalysisController::index()` e `serveFile()`
+- [ ] `LegalAnalysisController`: não restringir `serveFile()`, porque a visualização da Análise Jurídica é liberada a todos os perfis (`app/Enums/Role.php:37`, `docs/registration_file_extractor.md:11`). `updateFileStatus()` já é protegido no service (`LegalAnalysisService.php:21`).
+- [ ] `FormalizationController::destroyFile()` → `AuthorizesStage` com slug `FORMALIZACAO` (ação de escrita sem Form Request)
 - [ ] `PaymentController::index()` e `show()` (se existirem)
 - [ ] Demais controllers que tiverem ações sem Form Request
 
