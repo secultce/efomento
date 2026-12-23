@@ -1,5 +1,6 @@
 import '../commands.js';
 import Notice from '../../pages/notice/NoticePage.js';
+import Project from '../../pages/project/ProjectPage.js';
 
 class NoticeWorkflow {
     gotToNoticePage() {
@@ -13,7 +14,7 @@ class NoticeWorkflow {
         Notice.searchNoticeByNup(noticeNup);
         Notice.goToNoticeDetailsPage(noticeNup);
 
-        Notice.verifyNoticeDetailsPageIsDisplayed();
+        Project.verifyProjectListUrl();
     }
 
     accessNoticeByNup(nup) {
@@ -26,12 +27,6 @@ class NoticeWorkflow {
 
     validateAllDashBoardMetrics() {
         Notice.verifyAllDashboardMetrics();
-    }
-
-    accessNoticeDetails(nup) {
-        Notice.searchNoticeByNup(nup);
-
-        cy.url().should('match', /\/editais\/\d+\/projetos$/);
     }
 
     fillRequiredNoticeIdentificationData(notice) {
@@ -60,19 +55,6 @@ class NoticeWorkflow {
             quotaNumber: notice.quotaNumber,
             publicPolicy: notice.publicPolicy,
         });
-    }
-
-    updateNoticeData(currentNotice, newNotice) {
-        this.accessNoticeDetails(currentNotice.noticeNup);
-
-        Notice.clickShowAllInformationButton();
-        Notice.verifyDetailViewElements();
-
-        Notice.updateDataAboutProcess(newNotice.noticeInstrumentType, newNotice.noticeManagerEmail);
-
-        Notice.verifySuccessMessageUpdateNoticeData();
-
-        Notice.verifyUpdatedDataAboutProcess(newNotice.noticeInstrumentType, newNotice.noticeManagerEmail);
     }
 
     uploadPaymentsReportFile() {
@@ -106,10 +88,6 @@ class NoticeWorkflow {
 
             Notice.validateAllNoticesAreDisplayed(totalNotices);
         });
-    }
-
-    validateNoticeDetailsPageUrl() {
-        cy.url().should('match', /\/editais\/\d+\/projetos$/);
     }
 }
 

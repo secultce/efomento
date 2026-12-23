@@ -8,6 +8,89 @@ class Project {
         cy.get(noticeEl.appContainer, { timeout: TIMEOUTS.LONG }).should('be.visible');
     }
 
+    verifyProjectListUrl() {
+        cy.url({ timeout: 10000 }).should('match', /\/editais\/\d+\/projetos$/);
+    }
+
+    verifyNoticeSummary() {
+        [el.noticeTitleDetail, el.noticeNupDetail, el.totalAmountDetail].forEach((selector) => {
+            cy.get(selector).should('be.visible');
+        });
+    }
+
+    verifyDetailViewElements(visible = true) {
+        this.verifyNoticeSummary();
+        const detailElements = [
+            el.publicPolicyDetail,
+            el.instrumentTypeDetail,
+            el.accompanimentManagerDetail,
+            el.budgetAllocationRequestDateDetail,
+            el.valueInFullDetail,
+            el.managerEmailDetail,
+            el.processNumberCreditorDetail,
+            el.quotaNumberDetail,
+            el.processNumberBudgetAllocationDetail,
+            el.budgetAllocationCreditorDateDetail,
+        ];
+
+        detailElements.forEach((selector) => {
+            cy.get(selector).should(visible ? 'be.visible' : 'not.be.visible');
+        });
+    }
+
+    verifyFieldValue(selector, expected) {
+        cy.get(selector)
+            .children(el.noticeFieldValue)
+            .should('be.visible')
+            .invoke('text')
+            .should((text) => {
+                expect(text.trim().replace(/\s+/g, ' ')).to.equal(String(expected));
+            });
+    }
+
+    verifyIdentificationData(notice) {
+        cy.get(el.noticeTitleDetail).should('have.text', notice.title);
+        cy.get(el.noticeNupDetail).should('contain.text', notice.formattedNup);
+        cy.get(el.valueInFullDetail).should('have.text', `Valor por extenso: ${notice.valueInFull}`);
+        this.verifyFieldValue(el.instrumentTypeDetail, notice.instrumentType);
+        this.verifyFieldValue(el.totalAmountDetail, notice.formattedAmount);
+        this.verifyNoticeManager(notice);
+        this.verifyFieldValue(el.quotaNumberDetail, notice.quotaNumber);
+        this.verifyFieldValue(el.publicPolicyDetail, notice.publicPolicy);
+    }
+
+    verifyBudgetAndCreditorData({ budgetDate, budgetNup, creditorDate, creditorNup }) {
+        this.verifyFieldValue(el.budgetAllocationRequestDateDetail, budgetDate);
+        this.verifyFieldValue(el.processNumberBudgetAllocationDetail, budgetNup);
+        this.verifyFieldValue(el.budgetAllocationCreditorDateDetail, creditorDate);
+        this.verifyFieldValue(el.processNumberCreditorDetail, creditorNup);
+    }
+
+    clickShowAllInformationButton() {
+        cy.get(el.showAllInformationButton).should('be.visible').click();
+    }
+
+    editNoticeField(selector, value) {
+        cy.get(selector).children(el.noticeFieldValue).should('be.visible').click();
+        cy.get(selector).find(`${el.noticeEditTextField} input`).clear();
+        cy.get(selector).find(`${el.noticeEditTextField} input`).type(`${value}{enter}`);
+    }
+
+    updateNoticeData({ accompanimentManager, managerEmail }) {
+        this.editNoticeField(el.accompanimentManagerDetail, accompanimentManager);
+        this.editNoticeField(el.managerEmailDetail, managerEmail);
+        cy.get(el.updateDataButton).should('be.enabled').click();
+    }
+
+    verifySuccessMessageUpdateNoticeData() {
+        cy.get(el.successAlert, { timeout: 20000 }).contains('Dados atualizados com sucesso').should('be.visible');
+    }
+
+    verifyNoticeManager({ accompanimentManager, managerEmail }) {
+        this.verifyFieldValue(el.accompanimentManagerDetail, accompanimentManager);
+        this.verifyFieldValue(el.managerEmailDetail, managerEmail);
+    }
+
     displayProjectList() {
         cy.get(el.projectList, { timeout: TIMEOUTS.DEFAULT }).should('be.visible');
     }

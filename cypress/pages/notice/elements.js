@@ -48,26 +48,6 @@ export const elements = {
     // List actions
     accessNoticeInformationButton: '[data-cy=access-notice-information]',
 
-    // Detail view
-    showAllInformationButton: '[data-cy=show-all-information-button]',
-    noticeTitleDetail: '[data-cy=notice-title-show-all-information]',
-    noticeNupDetail: '[data-cy=notice-nup-show-all-information]',
-    instrumentTypeDetail: '[data-cy=instrument-type-show-all-information]',
-    allInformationSelect: 'data-cy=all-information-select',
-    accompanimentManagerDetail: '[data-cy=accompaniment-manager-show-all-information]',
-    budgetAllocationRequestDateDetail: '[data-cy=budget-allocation-request-date-show-all-information]',
-    totalAmountDetail: '[data-cy=total-amount-show-all-information]',
-    valueInFullDetail: '[data-cy=value-in-full-show-all-information]',
-    managerEmailDetail: '[data-cy=manager-email-show-all-information]',
-    processNumberCreditorDetail: '[data-cy=process-number-creditor-register-show-all-information]',
-    quotaNumberDetail: '[data-cy=quota-number-show-all-information]',
-    processNumberBudgetAllocationDetail: '[data-cy=process-number-budget-allocation-show-all-information]',
-    budgetAllocationCreditorDateDetail:
-        '[data-cy=budget-allocation-request-creditor-register-date-show-all-information]',
-    updateDataButton: '[data-cy=update-data-button]',
-    noticeEditTextField: '[data-cy=notice-edit-textfield]',
-    noticeEditTextArea: '[data-cy=notice-edit-textarea]',
-    noticeEditTextSelect: '[data-cy=notice-edit-select]',
     paymentsReportFileInput: '[data-cy=payments-report-file-input]',
     uploadBPaymentsReportButton: '[data-cy=upload-payments-report-button]',
 

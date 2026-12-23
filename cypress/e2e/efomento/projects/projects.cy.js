@@ -12,6 +12,112 @@ describe('Project Page', () => {
         cy.fixture('projects').as('project');
     });
 
+    describe('Notice Details', () => {
+        function openProjectList(notice, fields) {
+            cy.intercept('GET', '**/editais/*/projetos', (request) => {
+                request.continue((response) => {
+                    Object.assign(response.body.props.notice, fields);
+                });
+            }).as('noticeProjects');
+
+            ProjectWorkflow.accessProjectListByNotice(notice);
+            cy.wait('@noticeProjects');
+        }
+
+        it('should expand and collapse notice details while keeping the summary visible', function () {
+            // Arrange
+            ProjectWorkflow.accessProjectListByNotice(this.notice.notice);
+            Project.verifyDetailViewElements(false);
+
+            // Act
+            Project.clickShowAllInformationButton();
+
+            // Assert
+            Project.verifyDetailViewElements();
+
+            // Act
+            Project.clickShowAllInformationButton();
+
+            // Assert
+            Project.verifyDetailViewElements(false);
+        });
+
+        it('should display all information in detail view', function () {
+            // Arrange
+            const notice = this.notice.notice;
+            openProjectList(notice, { monitoring_report_request_deadline: 'CICLOS_CALENDARIZADOS' });
+
+            // Act
+            Project.clickShowAllInformationButton();
+
+            // Assert
+            Project.verifyDetailViewElements();
+            Project.verifyIdentificationData(notice);
+        });
+
+        it('should display budget allocation and creditor registration dates and process numbers', function () {
+            // Arrange
+            openProjectList(this.notice.notice, {
+                budget_allocation_request_date: '2025-04-15',
+                budget_allocation_nup: '27001123456202501',
+                creditor_registration_request_date: '2025-05-16',
+                creditor_registration_nup: '27001654321202502',
+            });
+
+            // Act
+            Project.clickShowAllInformationButton();
+
+            // Assert
+            Project.verifyBudgetAndCreditorData({
+                budgetDate: '15/04/2025',
+                budgetNup: '27001.123456/2025-01',
+                creditorDate: '16/05/2025',
+                creditorNup: '27001654321202502',
+            });
+        });
+
+        it('should display dashes for missing budget allocation and creditor registration data', function () {
+            // Arrange
+            openProjectList(this.notice.notice, {
+                budget_allocation_request_date: null,
+                budget_allocation_nup: null,
+                creditor_registration_request_date: null,
+                creditor_registration_nup: null,
+            });
+
+            // Act
+            Project.clickShowAllInformationButton();
+
+            // Assert
+            Project.verifyBudgetAndCreditorData({
+                budgetDate: '-',
+                budgetNup: '-',
+                creditorDate: '-',
+                creditorNup: '-',
+            });
+        });
+    });
+
+    describe('Update Notice Data', () => {
+        beforeEach(() => {
+            cy.fixture('noticeUpdate').as('noticeUpdate');
+        });
+
+        it('should update data about notice and save', function () {
+            // Arrange
+            ProjectWorkflow.accessProjectListByNotice(this.notice.notice);
+            Project.clickShowAllInformationButton();
+
+            // Act
+            Project.updateNoticeData(this.noticeUpdate);
+
+            // Assert
+            Project.verifySuccessMessageUpdateNoticeData();
+            ProjectWorkflow.reopenNoticeDetails();
+            Project.verifyNoticeManager(this.noticeUpdate);
+        });
+    });
+
     describe('Search Functionality', () => {
         beforeEach(function () {
             ProjectWorkflow.accessProjectListByNotice(this.notice.notice);

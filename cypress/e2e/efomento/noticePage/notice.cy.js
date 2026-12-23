@@ -1,3 +1,4 @@
+import Project from '../../../pages/project/ProjectPage.js';
 import NoticeWorkflow from '../../../support/workflows/NoticeWorkflow';
 import Notice from '../../../pages/notice/NoticePage';
 
@@ -11,8 +12,6 @@ describe('Notice Page - E2E Tests', () => {
             this.notice = notices.notice;
             this.noticeIdentificationForm = notices.noticeIdentificationForm;
         });
-
-        cy.fixture('noticeUpdate').as('noticeUdate');
     });
 
     describe('Dashboard', () => {
@@ -166,7 +165,7 @@ describe('Notice Page - E2E Tests', () => {
         });
     });
 
-    describe('Notice Details View', () => {
+    describe('Project List Navigation', () => {
         it('should open notice details page', function () {
             // Arrange
             const notice = this.notice;
@@ -179,23 +178,7 @@ describe('Notice Page - E2E Tests', () => {
             Notice.goToNoticeDetailsPage(notice.noticeNup);
 
             // Assert
-            NoticeWorkflow.validateNoticeDetailsPageUrl();
-        });
-
-        it('should display all information in detail view', function () {
-            // Arrange
-            const notice = this.notice;
-            cy.loginByRole('fomentation');
-            NoticeWorkflow.gotToNoticePage();
-
-            // Act
-            Notice.searchNoticeByNup(notice.noticeNup);
-            Notice.goToNoticeDetailsPage(notice.noticeNup);
-            Notice.clickShowAllInformationButton();
-
-            // Assert
-            Notice.verifyDetailViewElements();
-            Notice.verifyIdentificationData(notice);
+            Project.verifyProjectListUrl();
         });
     });
 
@@ -242,29 +225,6 @@ describe('Notice Page - E2E Tests', () => {
 
             // Assert
             Notice.verifyNoticeNupRequiredFieldError();
-        });
-    });
-
-    describe('Update Notice Data', () => {
-        it('should update data about notice and save', function () {
-            // Arrange
-            const currentNotice = this.notice;
-            const noticeUpdate = this.noticeUdate;
-
-            cy.loginByRole('fomentation');
-
-            NoticeWorkflow.gotToNoticePage();
-
-            Notice.searchNoticeByNup(currentNotice.noticeNup);
-            Notice.goToNoticeDetailsPage(currentNotice.noticeNup);
-            Notice.clickShowAllInformationButton();
-
-            // Act
-            Notice.updateDataAboutProcess(noticeUpdate.accompanimentManager, noticeUpdate.managerEmail);
-
-            // Assert
-            Notice.verifySuccessMessageUpdateNoticeData();
-            Notice.verifyUpdatedDataAboutProcess(noticeUpdate.accompanimentManager, noticeUpdate.managerEmail);
         });
     });
 

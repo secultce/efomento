@@ -190,48 +190,6 @@ class Notice {
             .click();
     }
 
-    verifyNoticeDetailsPageIsDisplayed() {
-        cy.url({ timeout: 10000 }).should('match', /\/editais\/\d+\/projetos$/);
-    }
-
-    verifyDetailViewElements() {
-        const detailElements = [
-            el.noticeTitleDetail,
-            el.noticeNupDetail,
-            el.instrumentTypeDetail,
-            el.accompanimentManagerDetail,
-            el.budgetAllocationRequestDateDetail,
-            el.totalAmountDetail,
-            el.valueInFullDetail,
-            el.managerEmailDetail,
-            el.processNumberCreditorDetail,
-            el.quotaNumberDetail,
-            el.processNumberBudgetAllocationDetail,
-            el.budgetAllocationCreditorDateDetail,
-        ];
-
-        detailElements.forEach((element) => {
-            cy.get(element, { timeout: 5000 }).should('be.visible');
-        });
-    }
-
-    verifyIdentificationData(notice) {
-        cy.get(el.noticeTitleDetail).should('contain', notice.title);
-
-        cy.get(el.noticeNupDetail)
-            .invoke('text')
-            .then((displayedNup) => {
-                expect(this.normalizeNup(displayedNup)).to.equal(this.normalizeNup(notice.noticeNup));
-            });
-
-        cy.get(el.instrumentTypeDetail).should('contain', notice.instrumentType);
-    }
-
-    displayCorrectNupInDetailView(nup) {
-        const formatedNup = this.normalizeNup(nup);
-        cy.get('[data-cy=notice-nup-show-all-information]').should('be.visible').and('contain', formatedNup);
-    }
-
     changeItemsPerPage(quantity) {
         const quantityStr = quantity.toString();
         this.selectDropdownOption(el.quantityPerPageSelect, quantityStr);
@@ -260,50 +218,6 @@ class Notice {
         return String(value).replace(/\D/g, '');
     }
 
-    updateDataAboutProcess(newAccompanimentManager, newManagerEmail) {
-        const newNoticeManager = String(newAccompanimentManager);
-
-        cy.get(el.accompanimentManagerDetail).should('be.visible').children().eq(1).click();
-
-        cy.get(el.noticeEditTextField).find('input').should('be.visible').clear();
-
-        cy.get(el.noticeEditTextField).find('input').should('be.visible').type(newNoticeManager);
-
-        cy.get(el.managerEmailDetail).children().eq(1).click();
-
-        cy.get(el.noticeEditTextField).find('input').should('be.visible').clear();
-
-        cy.get(el.noticeEditTextField).find('input').should('be.visible').type(newManagerEmail);
-
-        cy.get(el.updateDataButton).click({ force: true });
-    }
-
-    verifySuccessMessageUpdateNoticeData() {
-        cy.get(el.successAlert, { timeout: 20000 }).contains('Dados atualizados com sucesso').should('be.visible');
-    }
-
-    verifyUpdatedDataAboutProcess(newaccompanimentManager, newManagerEmail) {
-        cy.reload();
-
-        this.clickShowAllInformationButton();
-
-        cy.get(el.accompanimentManagerDetail)
-            .children()
-            .eq(1)
-            .invoke('text')
-            .then((text) => {
-                expect(text.trim()).to.eq(newaccompanimentManager);
-            });
-
-        cy.get(el.managerEmailDetail)
-            .children()
-            .eq(1)
-            .invoke('text')
-            .then((text) => {
-                expect(text.trim()).to.eq(newManagerEmail);
-            });
-    }
-
     validateNoticesByPersonType(personType) {
         cy.get(el.noticeTableRow)
             .should('have.length.greaterThan', 0)
@@ -330,10 +244,6 @@ class Notice {
             .and('not.be.disabled')
             .contains('Subir relatório de pagamentos')
             .click();
-    }
-
-    clickShowAllInformationButton() {
-        cy.get(el.showAllInformationButton).should('be.visible').click();
     }
 
     uploadPaymentsReport() {

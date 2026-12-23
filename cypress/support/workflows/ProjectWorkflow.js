@@ -7,6 +7,11 @@ class ProjectWorkflow {
         NoticeWorkflow.accessNoticeProjectsList(notice.noticeNup);
     }
 
+    reopenNoticeDetails() {
+        cy.reload();
+        Project.clickShowAllInformationButton();
+    }
+
     accessProjectDetails({ notice, project }) {
         this.accessProjectListByNotice(notice);
 

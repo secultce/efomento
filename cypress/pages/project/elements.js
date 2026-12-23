@@ -1,4 +1,25 @@
 export const elements = {
+    // Notice header
+    noticeFieldValue: 'span:not(.font-bold)',
+    showAllInformationButton: '[data-cy=show-all-information-button]',
+    noticeTitleDetail: '[data-cy=notice-title-show-all-information]',
+    noticeNupDetail: '[data-cy=notice-nup-show-all-information]',
+    instrumentTypeDetail: '[data-cy=instrument-type-show-all-information]',
+    accompanimentManagerDetail: '[data-cy=accompaniment-manager-show-all-information]',
+    budgetAllocationRequestDateDetail: '[data-cy=budget-allocation-request-date-show-all-information]',
+    totalAmountDetail: '[data-cy=total-amount-show-all-information]',
+    valueInFullDetail: '[data-cy=value-in-full-show-all-information]',
+    managerEmailDetail: '[data-cy=manager-email-show-all-information]',
+    processNumberCreditorDetail: '[data-cy=process-number-creditor-register-show-all-information]',
+    publicPolicyDetail: '[data-cy=monitoring-report-request-deadline-show-all-information]',
+    quotaNumberDetail: '[data-cy=quota-number-show-all-information]',
+    processNumberBudgetAllocationDetail: '[data-cy=process-number-budget-allocation-show-all-information]',
+    budgetAllocationCreditorDateDetail:
+        '[data-cy=budget-allocation-request-creditor-register-date-show-all-information]',
+    updateDataButton: '[data-cy=update-data-button]',
+    noticeEditTextField: '[data-cy=notice-edit-textfield]',
+
+    // Project list
     projectList: '[data-cy=project-list-table]',
     filterProjectPhaseCard: '[data-cy=filter-phase-card]',
     showAllAgentsButton: '[data-cy=show-all-agents]',
