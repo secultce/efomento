@@ -1,5 +1,7 @@
 # Autorização nos Controllers de Etapa
 
+> **Acompanhamento:** este plano é referência para a issue [#314](https://github.com/secultce/efomento/issues/314) (Autorização dinâmica por etapa nos controllers, RBAC), atribuída a outro membro da equipe e em andamento. A implementação das permissões acontece na #314.
+
 ## Situação atual
 
 O pacote `spatie/laravel-permission` já está instalado e configurado:
