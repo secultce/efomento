@@ -336,20 +336,27 @@ class Notice {
         cy.get(el.showAllInformationButton).should('be.visible').click();
     }
 
-    uploadPaymentsReport() {
+    uploadPaymentsReport(file) {
         cy.intercept('POST', '/editais/projetos/pagamento/import').as('importPayments');
-
-        cy.get(el.paymentsReportFileInput).selectFile('cypress/fixtures/documents/payments-report.csv', {
-            force: true,
-        });
+        cy.get(el.paymentsReportFileInput).selectFile(file, { force: true });
+        cy.wait('@importPayments');
     }
 
-    displaySuccessMessagePaymentReportUploaded() {
-        cy.wait('@importPayments');
+    verifyPaymentMessage(message) {
+        cy.get(el.successAlert).contains(message).should('be.visible');
+    }
 
-        cy.get(el.successAlert)
-            .contains('Importação concluída. 1 projeto(s) tiveram parcela(s) atualizada(s) com sucesso.')
-            .should('be.visible');
+    watchPaymentFilePicker() {
+        cy.get(el.paymentsReportFileInput).then(([input]) => cy.spy(input, 'click').as('openFile'));
+    }
+
+    clickPaymentUploadControl() {
+        cy.get(el.uploadBPaymentsReportButton).should('be.visible').click({ scrollBehavior: 'center' });
+    }
+
+    verifyPaymentUploadBlocked() {
+        this.verifyPaymentMessage('Você não tem permissão para subir o relatório de pagamentos');
+        cy.get('@openFile').should('not.have.been.called');
     }
 }
 
