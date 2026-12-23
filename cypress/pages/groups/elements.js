@@ -1,0 +1,16 @@
+export const elements = {
+    name: 'input[placeholder="Insira o nome"]',
+    email: 'input[placeholder="Insira o email"]',
+    password: 'input[placeholder="Insira a senha"]',
+    confirmation: 'input[placeholder="Confirme a senha"]',
+    cpf: 'input[placeholder="Insira o CPF"]',
+    registration: 'input[placeholder="Insira a matrícula"]',
+    role: '.v-dialog .v-select',
+    option: '.v-list-item',
+    photo: '.v-dialog input[type=file]',
+    submit: 'button[title="Cadastrar usuário"]',
+    inputs: '.v-dialog input',
+    messages: '.v-dialog .v-messages__message',
+    avatar: '.v-avatar img',
+    row: '.v-row',
+};
