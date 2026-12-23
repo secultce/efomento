@@ -1,4 +1,6 @@
+import Login from '../../../pages/auth/Login.js';
 import Register from '../../../pages/groups/Register.js';
+import RegisterWorkflow from '../../../support/workflows/RegisterWorkflow.js';
 
 describe('User registration', () => {
     beforeEach(() => {
@@ -16,6 +18,147 @@ describe('User registration', () => {
 
             // Assert
             Register.verifyAccessDenied();
+        });
+
+        it('should redirect unauthenticated users to login', () => {
+            // Act
+            Register.visit();
+
+            // Assert
+            Login.validateUnloggedUserRedirectsToLogin();
+        });
+    });
+
+    describe('Registration form', () => {
+        beforeEach(() => {
+            cy.loginByRole('administrator');
+            cy.fixture('users')
+                .its('fomentation')
+                .as('user')
+                .then((user) => RegisterWorkflow.newUser(user))
+                .as('newUser');
+            RegisterWorkflow.openRegistration();
+        });
+
+        describe('Field validation', () => {
+            it('should reject a password shorter than the minimum length', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired({ ...this.newUser, password: this.user.invalidPassword });
+
+                // Act
+                Register.submit();
+
+                // Assert
+                Register.verifyShortPassword();
+            });
+
+            it('should prevent registration when passwords do not match', function () {
+                // Arrange
+                Register.watchSubmissions();
+                RegisterWorkflow.fillRequired(this.newUser, this.user.invalidPassword);
+
+                // Act
+                Register.submit();
+
+                // Assert
+                Register.verifyBlockedSubmission();
+            });
+
+            describe('Duplicate identifiers', () => {
+                beforeEach(function () {
+                    RegisterWorkflow.registerWithIdentifiers(this.newUser);
+                    Register.open();
+                    RegisterWorkflow.fillRequired(RegisterWorkflow.newUser(this.user));
+                });
+
+                it('should reject an existing CPF', function () {
+                    // Arrange
+                    Register.fillCpf(this.newUser.cpf);
+
+                    // Act
+                    Register.submit();
+
+                    // Assert
+                    Register.verifyDuplicateCpf();
+                });
+
+                it('should reject an existing registration number', function () {
+                    // Arrange
+                    Register.fillRegistration(this.newUser.registrationNumber);
+
+                    // Act
+                    Register.submit();
+
+                    // Assert
+                    Register.verifyDuplicateRegistration();
+                });
+            });
+
+            it('should require name, email, password, confirmation and role', function () {
+                // Act
+                Register.submit();
+
+                // Assert
+                Register.verifyRequiredFields();
+            });
+
+            it('should format the CPF as the user types', function () {
+                // Act
+                Register.fillCpf(this.user.cpf);
+
+                // Assert
+                Register.verifyCpf(this.user.formattedCpf);
+            });
+
+            it('should clear entered data and validation errors on cancellation', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired(this.user, this.user.invalidPassword);
+                RegisterWorkflow.fillOptional(this.user);
+                Register.verifyMismatch();
+
+                // Act
+                RegisterWorkflow.cancelAndReopen();
+
+                // Assert
+                Register.verifyEmptyForm();
+            });
+
+            it('should reject an existing email and preserve the form for correction', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired(this.user);
+
+                // Act
+                Register.submit();
+
+                // Assert
+                Register.verifyDuplicateEmail(this.user.name);
+            });
+
+            it('should reject an invalid email', function () {
+                // Arrange
+                RegisterWorkflow.fillRequired({ ...this.user, email: this.user.invalidEmail });
+
+                // Act
+                Register.submit();
+
+                // Assert
+                Register.verifyInvalidEmail();
+            });
+
+            it('should reject photos over 10 MB before upload', function () {
+                // Arrange
+                const photo = {
+                    contents: Cypress.Buffer.alloc(10 * 1024 * 1024 + 1),
+                    fileName: 'large.png',
+                    mimeType: 'image/png',
+                };
+
+                // Act
+                Register.selectPhoto(photo);
+
+                // Assert
+                Register.verifyOversizedPhotoRejected();
+            });
         });
     });
 });
