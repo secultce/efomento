@@ -169,25 +169,3 @@ docker compose exec app php artisan test
 
 ### Fora do escopo desta tarefa
 - Mapear permissões granulares (`budget.create`, `budget.edit_own` etc.) para cada role no `PermissionSeeder` — envolve decisão de negócio sobre o que cada papel pode fazer.
-
-Como funciona hoje
-
-canCreateCI (linha 47–49):                                            
-const canCreateCI = computed(() => {                                  
-return isSuperAdmin.value || canPerform('ci.create');             
-});
-
-canPerform('ci.create') em useAuth.js resolve assim:
-1. Pega a rota atual (ex: projects.notices.opening.index)
-2. Extrai phase = 'opening' (partes[2])
-3. Checa se o usuário tem a permissão Spatie opening.ci.create
-
-Portanto, o botão só fica habilitado para quem tem a permissão        
-opening.ci.create no banco via Spatie — roles como                    
-fomentation/coord_fomentation não recebem essa permissão              
-automaticamente.
-                                                                        
----                                                                   
-Duas opções para corrigir
-
-Opção A — Via banco de dados (Spatie / painel de Grupos)
