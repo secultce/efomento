@@ -16,6 +16,11 @@
         "new_password": "newpassword"
     },
     "fomentation": {
+        "role": "Fomento",
+        "cpf": "12345678901",
+        "photo": "public/images/logos/mini-mapa-cultural.png",
+        "formattedCpf": "123.456.789-01",
+        "registrationNumber": "12345",
         "name": "Lara Pimentel",
         "email": "lara.pimentel@secult.ce.gov.br",
         "valid_email": "lara.pimentel@secult.ce.gov.br",
