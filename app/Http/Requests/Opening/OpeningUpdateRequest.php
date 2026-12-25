@@ -33,7 +33,13 @@ class OpeningUpdateRequest extends FormRequest
 
         $current = $this->route('opening')?->expense_nature?->value;
 
-        return (string) ($opening['expense_nature'] ?? '') !== (string) ($current ?? '');
+        $submitted = $opening['expense_nature'] ?? '';
+
+        if (! is_scalar($submitted)) {
+            return true;
+        }
+
+        return (string) $submitted !== (string) ($current ?? '');
     }
 
     /**
